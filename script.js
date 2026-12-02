@@ -1,5 +1,5 @@
 // ==========================================================================
-// SOP AP GENERATOR v3.0 - UPTD PUSKESMAS JAMBESARI
+// SOP AP GENERATOR v3.0 V2 - UPTD PUSKESMAS JAMBESARI
 // Standar PermenPANRB No. 35/2012:
 // - Arial 10/11/12 pt (default 11 pt)
 // - Tanpa Footer & Tanpa Banner Lanjutan
