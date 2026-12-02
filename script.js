@@ -1,13 +1,6 @@
 // ==========================================================================
-// SOP AP Builder Pro v4.0 by Anwar Hidayat
+// SOP AP Builder Pro v4.0 by Anwar Hidayat (Build 4.1)
 // Standar PermenPANRB No. 35/2012
-// - Default Tanggal Pembuatan & Efektif = Tanggal Sistem Hari Ini
-// - Tabel Input Nomor SOP Fleksibel + Edit Manual
-// - Simpan & Upload Draf Lengkap dalam Format CSV
-// - Opsi Lembar Historis Perubahan (Ya/Tidak, Default Tidak)
-// - Opsi Off-Page Connector (Kosong / Angka / Huruf)
-// - Semua Langkah Mendukung Terminator & Target Langkah Berikutnya (Kotak)
-// - Router Panah SVG Anti-Tumpang-Tindih + Label Pangkal/Ujung Anti-Tabrak
 // ==========================================================================
 
 var PAPER_MODES = {
@@ -115,9 +108,10 @@ function getTodayFileStamp() {
 }
 
 window.addEventListener('DOMContentLoaded', function () {
-    // 1. Set default tanggal hari ini (sistem) untuk Tanggal Pembuatan, Efektif, & Tahun
+    // Default tanggal pembuatan, tanggal efektif, dan tahun nomor SOP = tanggal/tahun sistem saat ini
+    var now = new Date();
     var todayISO = getTodayISO();
-    var currentYear = String(new Date().getFullYear());
+    var currentYear = String(now.getFullYear());
 
     var elTglBuat = document.getElementById('inpTglBuat');
     var elTglEfektif = document.getElementById('inpTglEfektif');
@@ -125,11 +119,9 @@ window.addEventListener('DOMContentLoaded', function () {
 
     if (elTglBuat && !elTglBuat.value) elTglBuat.value = todayISO;
     if (elTglEfektif && !elTglEfektif.value) elTglEfektif.value = todayISO;
-    if (elTahun && !elTahun.value) elTahun.value = currentYear;
+    if (elTahun && !elTahun.value.trim()) elTahun.value = currentYear;
 
-    // Susun nomor SOP awal dari tabel input
     syncNomorSOPFromParts(true);
-
     applyPaperModeStyles(currentPaperMode);
     applyFontPreset(currentFontSize);
     renderTags();
@@ -164,7 +156,7 @@ function assembleNomorSOP() {
     var depan = (document.getElementById('inpKodeDepan').value || '').trim();
     var urut = (document.getElementById('inpNoSOP').value || '').trim();
     var unit = (document.getElementById('inpKodeUnit').value || '').trim();
-    var tahun = (document.getElementById('inpTahun').value || '').trim();
+    var tahun = (document.getElementById('inpTahun').value || '').trim() || String(new Date().getFullYear());
     var parts = [];
     if (depan) parts.push(depan);
     if (urut) parts.push(urut);
@@ -190,6 +182,10 @@ function onManualNomorSOPInput() {
 }
 
 function resetNomorSOPAuto() {
+    var elTahun = document.getElementById('inpTahun');
+    if (elTahun && !elTahun.value.trim()) {
+        elTahun.value = String(new Date().getFullYear());
+    }
     syncNomorSOPFromParts(false);
 }
 
@@ -364,7 +360,7 @@ function saveToCSV() {
     lines.push(csvRow(['TIPE', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12']));
 
     var metaFields = [
-        ['appVersion', '4.0'],
+        ['appVersion', '4.1'],
         ['paperMode', currentPaperMode],
         ['fontSize', String(currentFontSize)],
         ['offPageStyle', currentOffPageStyle],
@@ -765,8 +761,17 @@ function renderHistorisBuilder() {
 
 // ==========================================================================
 // MANAJEMEN LANGKAH-LANGKAH SOP
-// (SEMUA LANGKAH BEBAS PILIH TERMINATOR, INPUT LANGKAH BERIKUTNYA UNTUK KOTAK)
+// - Label "Keterangan"
+// - Langkah KOTAK punya input Langkah Berikutnya (nilai default langkah selanjutnya)
+// - Semua langkah bebas memilih Terminator (Mulai / Selesai-Berhenti)
 // ==========================================================================
+
+function setStepNextTarget(idx, val) {
+    var trimmed = String(val || '').trim();
+    var autoNext = (idx + 1 < stepsList.length) ? String(idx + 2) : '';
+    stepsList[idx].nextTarget = (trimmed === '' || trimmed === autoNext) ? '' : trimmed;
+    updatePreview();
+}
 
 function addStepRow() {
     var defaultJenis = (stepsList.length === 0) ? 'start' : 'process';
@@ -841,7 +846,7 @@ function renderStepsBuilder() {
         html += '<div class="form-row" style="margin-bottom:6px;">';
         html += '<div><label>Pelaksana</label><select onchange="stepsList[' + i + '].pelaksana=this.value; updatePreview()">' + options + '</select></div>';
 
-        // Semua langkah memiliki opsi Terminator (Mulai / Selesai), Proses (Kotak), & Keputusan (Belah Ketupat)
+        // Semua langkah bebas memilih Terminator (Mulai / Selesai-Berhenti), Proses (Kotak), atau Keputusan
         html += '<div><label>Simbol</label><select onchange="stepsList[' + i + '].jenis=this.value; renderStepsBuilder(); updatePreview()">';
         html += '<option value="start" ' + (s.jenis === 'start' ? 'selected' : '') + '>Terminator - Mulai (Kapsul)</option>';
         html += '<option value="process" ' + (s.jenis === 'process' ? 'selected' : '') + '>Proses (Kotak)</option>';
@@ -856,17 +861,18 @@ function renderStepsBuilder() {
         html += '<div><label>Output</label><input type="text" value="' + escapeHtml(s.output || '') + '" oninput="stepsList[' + i + '].output=this.value; updatePreview()"></div>';
         html += '</div>';
 
-        // Label diubah menjadi "Keterangan"
+        // Label Keterangan
         html += '<div class="form-group" style="margin-bottom:4px;"><label>Keterangan</label>' +
             '<textarea rows="2" placeholder="Isi keterangan (opsional)..." oninput="stepsList[' + i + '].keterangan=this.value; updatePreview()">' + escapeHtml(s.keterangan || '') + '</textarea></div>';
 
-        // Input Langkah Berikutnya untuk langkah KOTAK (default: langkah selanjutnya i + 2)
+        // Input Langkah Berikutnya untuk langkah KOTAK (menampilkan angka default langkah selanjutnya)
         if (s.jenis === 'process') {
-            var defaultNext = (i + 1 < stepsList.length) ? String(i + 2) : '-';
+            var autoNext = (i + 1 < stepsList.length) ? String(i + 2) : '';
+            var displayNext = (s.nextTarget !== undefined && String(s.nextTarget).trim() !== '') ? String(s.nextTarget).trim() : autoNext;
             html += '<div class="next-step-box">';
             html += '<div class="form-group" style="margin-bottom:0;">';
-            html += '<label style="color:#166534;">Langkah Berikutnya (Kotak → Panah Keluar)</label>';
-            html += '<input type="number" min="1" max="' + Math.max(1, stepsList.length) + '" value="' + escapeHtml(s.nextTarget || '') + '" placeholder="Default: Langkah ' + defaultNext + '" oninput="stepsList[' + i + '].nextTarget=this.value; updatePreview()">';
+            html += '<label style="color:#166534;">Langkah Berikutnya (Default: Langkah ' + (autoNext || 'Akhir') + ')</label>';
+            html += '<input type="number" min="1" max="' + Math.max(1, stepsList.length) + '" value="' + escapeHtml(displayNext) + '" placeholder="Langkah berikutnya..." oninput="setStepNextTarget(' + i + ', this.value)">';
             html += '</div></div>';
         }
 
@@ -979,7 +985,6 @@ function buildOffPageSvg(symbolText, shapeId) {
         '</svg>';
 }
 
-// Matriks Identitas SOP sesuai Lampiran PermenPANRB No. 35 Tahun 2012
 function buildHeaderPageOne(data) {
     var logoSrc = customLogoDataUrl || 'Lambang_Bondowoso.jpg';
     var htmlDasar = dasarHukumList.map(function (d) { return '<li>' + escapeHtml(d) + '</li>'; }).join('');
@@ -1344,7 +1349,6 @@ function updatePreview() {
             var maxH = getPageMaxContentHeight(lastFlowPage);
             lastBody.insertAdjacentHTML('beforeend', buildHistorisTableHtml(false));
 
-            // Jika tidak muat di halaman terakhir bagan alir, pindahkan rapi ke halaman baru
             if (lastBody.offsetHeight > maxH) {
                 var appended = lastBody.querySelector('.historis-section');
                 if (appended) appended.remove();
@@ -1370,10 +1374,10 @@ function updatePreview() {
 }
 
 // ==========================================================================
-// MESIN PANAH SVG ANTI-TUMPANG-TINDIH (LANE RESERVATION + SMART LABEL)
-// - Cabang 1 (Ya): Port & Label di PANGKAL panah
-// - Cabang 2 (Tidak): Port terpisah & Label di UJUNG panah
-// - Deteksi tabrakan garis vertikal/horizontal & kotak label otomatis
+// MESIN PANAH SVG ANTI-TUMPANG-TINDIH (NON-CROSSING PORTS + LANE RESERVATION)
+// - Cabang 1 (Ya): Label di PANGKAL panah
+// - Cabang 2 (Tidak): Port terpisah non-crossing & Label di UJUNG panah
+// - Seluruh segmen garis vertikal & horizontal didaftarkan anti-tumpuk
 // ==========================================================================
 
 function drawConnectors() {
@@ -1415,12 +1419,10 @@ function drawConnectors() {
         defs.appendChild(marker);
         svg.appendChild(defs);
 
-        // Registri anti-tabrakan per halaman
         var usedVerticalLanes = [];
         var usedHorizontalLanes = [];
         var placedLabelBoxes = [];
         var allShapeBoxes = [];
-        var usedExitPorts = {};
         var usedEntryCounts = {};
 
         function getBox(el) {
@@ -1435,6 +1437,8 @@ function drawConnectors() {
                 bottom: r.bottom - pageRect.top,
                 cx: r.left + r.width / 2 - pageRect.left,
                 cy: r.top + r.height / 2 - pageRect.top,
+                w: r.width,
+                h: r.height,
                 tdLeft: tdRect.left - pageRect.left,
                 tdRight: tdRect.right - pageRect.left,
                 tdTop: tdRect.top - pageRect.top,
@@ -1442,7 +1446,6 @@ function drawConnectors() {
             };
         }
 
-        // Kumpulkan semua kotak simbol pada halaman ini agar label tidak menimpa simbol
         var pageShapes = pageDiv.querySelectorAll('.flow-svg');
         for (var ps = 0; ps < pageShapes.length; ps++) {
             var sb = getBox(pageShapes[ps]);
@@ -1465,42 +1468,40 @@ function drawConnectors() {
         function allocateVerticalX(preferredX, y1, y2, stepDir) {
             var x = preferredX;
             var dir = stepDir >= 0 ? 1 : -1;
-            for (var attempt = 0; attempt < 18; attempt++) {
+            for (var attempt = 0; attempt < 20; attempt++) {
                 var clash = false;
                 for (var u = 0; u < usedVerticalLanes.length; u++) {
                     var lane = usedVerticalLanes[u];
-                    if (Math.abs(lane.x - x) < 5.5 && intervalsOverlap(y1, y2, lane.y1, lane.y2, 4)) {
+                    if (Math.abs(lane.x - x) < 6.5 && intervalsOverlap(y1, y2, lane.y1, lane.y2, 4)) {
                         clash = true;
                         break;
                     }
                 }
                 if (!clash) break;
-                x += dir * 6;
+                x += dir * 7;
                 if (x < 8 || x > pageRect.width - 8) {
                     dir = -dir;
-                    x = preferredX + dir * 6 * (attempt + 1);
+                    x = preferredX + dir * 7 * (attempt + 1);
                 }
             }
-            usedVerticalLanes.push({ x: x, y1: Math.min(y1, y2), y2: Math.max(y1, y2) });
             return x;
         }
 
         function allocateHorizontalY(preferredY, x1, x2, stepDir) {
             var y = preferredY;
             var dir = stepDir >= 0 ? 1 : -1;
-            for (var attempt = 0; attempt < 12; attempt++) {
+            for (var attempt = 0; attempt < 14; attempt++) {
                 var clash = false;
                 for (var u = 0; u < usedHorizontalLanes.length; u++) {
                     var lane = usedHorizontalLanes[u];
-                    if (Math.abs(lane.y - y) < 5.5 && intervalsOverlap(x1, x2, lane.x1, lane.x2, 4)) {
+                    if (Math.abs(lane.y - y) < 6 && intervalsOverlap(x1, x2, lane.x1, lane.x2, 4)) {
                         clash = true;
                         break;
                     }
                 }
                 if (!clash) break;
-                y += dir * 5.5;
+                y += dir * 6;
             }
-            usedHorizontalLanes.push({ y: y, x1: Math.min(x1, x2), x2: Math.max(x1, x2) });
             return y;
         }
 
@@ -1508,9 +1509,9 @@ function drawConnectors() {
             for (var i = 0; i < pts.length - 1; i++) {
                 var p1 = pts[i];
                 var p2 = pts[i + 1];
-                if (Math.abs(p1.x - p2.x) < 1) {
+                if (Math.abs(p1.x - p2.x) < 1.2 && Math.abs(p1.y - p2.y) > 2) {
                     usedVerticalLanes.push({ x: p1.x, y1: Math.min(p1.y, p2.y), y2: Math.max(p1.y, p2.y) });
-                } else if (Math.abs(p1.y - p2.y) < 1) {
+                } else if (Math.abs(p1.y - p2.y) < 1.2 && Math.abs(p1.x - p2.x) > 2) {
                     usedHorizontalLanes.push({ y: p1.y, x1: Math.min(p1.x, p2.x), x2: Math.max(p1.x, p2.x) });
                 }
             }
@@ -1521,8 +1522,8 @@ function drawConnectors() {
         }
 
         function computeLabelBox(textStr, x, y, anchor) {
-            var estW = Math.max(14, textStr.length * 4.8 + 4);
-            var estH = 10;
+            var estW = Math.max(14, textStr.length * 4.9 + 5);
+            var estH = 10.5;
             var left = x;
             if (anchor === 'end') left = x - estW;
             else if (anchor === 'middle') left = x - estW / 2;
@@ -1537,55 +1538,49 @@ function drawConnectors() {
         function placeSmartLabel(textStr, pts, preferEnd) {
             if (!textStr || pts.length < 2) return;
 
-            var candidates = [];
-
-            // Bangun kandidat pada segmen PANGKAL panah
+            // Kandidat di PANGKAL panah
             var s0 = pts[0], s1 = pts[1];
             var startCands = [];
             if (Math.abs(s0.x - s1.x) < 1.5) {
-                // Segmen awal vertikal
-                var sy = s0.y + Math.min(12, Math.max(8, Math.abs(s1.y - s0.y) * 0.45)) * (s1.y >= s0.y ? 1 : -1);
+                var sy = s0.y + Math.min(13, Math.max(9, Math.abs(s1.y - s0.y) * 0.42)) * (s1.y >= s0.y ? 1 : -1);
                 startCands.push({ x: s0.x + 5, y: sy, anchor: 'start' });
                 startCands.push({ x: s0.x - 5, y: sy, anchor: 'end' });
             } else {
-                // Segmen awal horizontal
                 var goR = s1.x >= s0.x;
-                startCands.push({ x: s0.x + (goR ? 4 : -4), y: s0.y - 4, anchor: goR ? 'start' : 'end' });
-                startCands.push({ x: s0.x + (goR ? 4 : -4), y: s0.y + 10, anchor: goR ? 'start' : 'end' });
+                startCands.push({ x: s0.x + (goR ? 5 : -5), y: s0.y - 4, anchor: goR ? 'start' : 'end' });
+                startCands.push({ x: s0.x + (goR ? 5 : -5), y: s0.y + 11, anchor: goR ? 'start' : 'end' });
             }
 
-            // Bangun kandidat pada segmen UJUNG panah (tepat sebelum mata panah)
+            // Kandidat di UJUNG panah (tepat sebelum mata panah)
             var e0 = pts[pts.length - 2], e1 = pts[pts.length - 1];
             var endCands = [];
             if (Math.abs(e0.x - e1.x) < 1.5) {
-                // Segmen akhir vertikal
-                var ey = e1.y - (e1.y >= e0.y ? 6 : -11);
+                var ey = e1.y - (e1.y >= e0.y ? 7 : -12);
                 endCands.push({ x: e1.x + 5, y: ey, anchor: 'start' });
                 endCands.push({ x: e1.x - 5, y: ey, anchor: 'end' });
             } else {
-                // Segmen akhir horizontal menuju target
                 var enterFromRight = e0.x > e1.x;
-                var ex = enterFromRight ? (e1.x + 6) : (e1.x - 6);
+                var ex = enterFromRight ? (e1.x + 7) : (e1.x - 7);
                 endCands.push({ x: ex, y: e1.y - 4, anchor: enterFromRight ? 'start' : 'end' });
                 endCands.push({ x: ex, y: e1.y + 11, anchor: enterFromRight ? 'start' : 'end' });
             }
 
-            // Kandidat cadangan di segmen tengah (jika ada)
+            // Kandidat cadangan di segmen tengah
             var midCands = [];
             if (pts.length >= 3) {
                 var m0 = pts[1], m1 = pts[2];
                 var mx = (m0.x + m1.x) / 2;
                 var my = (m0.y + m1.y) / 2;
                 if (Math.abs(m0.x - m1.x) < 1.5) {
-                    midCands.push({ x: mx + 4, y: my, anchor: 'start' });
-                    midCands.push({ x: mx - 4, y: my, anchor: 'end' });
+                    midCands.push({ x: mx + 5, y: my, anchor: 'start' });
+                    midCands.push({ x: mx - 5, y: my, anchor: 'end' });
                 } else {
                     midCands.push({ x: mx, y: my - 4, anchor: 'middle' });
-                    midCands.push({ x: mx, y: my + 10, anchor: 'middle' });
+                    midCands.push({ x: mx, y: my + 11, anchor: 'middle' });
                 }
             }
 
-            candidates = preferEnd
+            var candidates = preferEnd
                 ? endCands.concat(midCands, startCands)
                 : startCands.concat(midCands, endCands);
 
@@ -1593,10 +1588,9 @@ function drawConnectors() {
             var bestScore = 999999;
 
             for (var c = 0; c < candidates.length; c++) {
-                var cand = Object.assign({}, candidates[c]);
+                var cand = { x: candidates[c].x, y: candidates[c].y, anchor: candidates[c].anchor };
                 var box = computeLabelBox(textStr, cand.x, cand.y, cand.anchor);
 
-                // Pastikan label tidak pernah terpotong di tepi kiri/kanan halaman
                 if (box.left < 6) {
                     cand.x += (6 - box.left);
                     box = computeLabelBox(textStr, cand.x, cand.y, cand.anchor);
@@ -1608,10 +1602,10 @@ function drawConnectors() {
 
                 var score = c * 0.1;
                 for (var lb = 0; lb < placedLabelBoxes.length; lb++) {
-                    if (boxesOverlap(box, placedLabelBoxes[lb])) score += 100;
+                    if (boxesOverlap(box, placedLabelBoxes[lb])) score += 120;
                 }
                 for (var sbIdx = 0; sbIdx < allShapeBoxes.length; sbIdx++) {
-                    if (boxesOverlap(box, allShapeBoxes[sbIdx])) score += 50;
+                    if (boxesOverlap(box, allShapeBoxes[sbIdx])) score += 60;
                 }
 
                 if (score < bestScore) {
@@ -1624,8 +1618,8 @@ function drawConnectors() {
 
             var finalBox = best._box || computeLabelBox(textStr, best.x, best.y, best.anchor);
             placedLabelBoxes.push({
-                left: finalBox.left - 2,
-                right: finalBox.right + 2,
+                left: finalBox.left - 3,
+                right: finalBox.right + 3,
                 top: finalBox.top - 2,
                 bottom: finalBox.bottom + 2
             });
@@ -1640,7 +1634,7 @@ function drawConnectors() {
             txt.setAttribute('font-weight', 'bold');
             txt.setAttribute('fill', '#000000');
             txt.setAttribute('stroke', '#ffffff');
-            txt.setAttribute('stroke-width', '3.2');
+            txt.setAttribute('stroke-width', '3.4');
             txt.setAttribute('paint-order', 'stroke');
             svg.appendChild(txt);
         }
@@ -1650,7 +1644,8 @@ function drawConnectors() {
             var count = usedEntryCounts[key] || 0;
             usedEntryCounts[key] = count + 1;
             if (count === 0) return 0;
-            return (count % 2 === 1 ? 1 : -1) * Math.ceil(count / 2) * 4;
+            var mag = Math.min(5, Math.ceil(count / 2) * 3.5);
+            return (count % 2 === 1 ? 1 : -1) * mag;
         }
 
         function connectElements(el1, el2, opts) {
@@ -1675,12 +1670,9 @@ function drawConnectors() {
                         { x: b1.cx, y: b1.bottom },
                         { x: b2.cx, y: b2.top - 1 }
                     ];
-                    registerPolylineLanes(pts);
                 } else if (!sameCol && isAdjacent && forceExitPort === 'bottom') {
-                    // Cabang keluar dari BAWAH lalu berbelok di ruang antar-baris menuju atas target
                     var gapMidY = allocateHorizontalY((b1.bottom + b2.top) / 2, b1.cx, b2.cx, 1);
-                    var entryXOff = claimEntryOffset(b2.id, 'top');
-                    var targetX = b2.cx + entryXOff;
+                    var targetX = b2.cx + claimEntryOffset(b2.id, 'top');
                     pts = [
                         { x: b1.cx, y: b1.bottom },
                         { x: b1.cx, y: gapMidY },
@@ -1688,16 +1680,12 @@ function drawConnectors() {
                         { x: targetX, y: b2.top - 1 }
                     ];
                 } else if (!sameCol && isAdjacent && (forceExitPort === 'right' || forceExitPort === 'left' || !forceExitPort)) {
-                    // Keluar dari sisi kanan/kiri menuju atas target pada kolom sebelahnya
                     var goRight = (forceExitPort === 'right') || (!forceExitPort && b2.cx > b1.cx);
                     var startX = goRight ? b1.right : b1.left;
-                    var exitY = allocateHorizontalY(b1.cy, startX, b2.cx, 1);
-                    var topXOff = claimEntryOffset(b2.id, 'top');
-                    var enterX = b2.cx + topXOff;
+                    var enterX = b2.cx + claimEntryOffset(b2.id, 'top');
 
                     if ((goRight && enterX < startX + 4) || (!goRight && enterX > startX - 4)) {
-                        // Jika arah paksa berlawanan dengan posisi kolom, mutar tipis lewat koridor
-                        var turnX = allocateVerticalX(goRight ? b1.right + 10 : b1.left - 10, b1.cy, b2.top, goRight ? 1 : -1);
+                        var turnX = allocateVerticalX(goRight ? b1.right + 11 : b1.left - 11, b1.cy, b2.top, goRight ? 1 : -1);
                         var midTurnY = allocateHorizontalY((b1.bottom + b2.top) / 2, turnX, enterX, 1);
                         pts = [
                             { x: startX, y: b1.cy },
@@ -1707,26 +1695,29 @@ function drawConnectors() {
                             { x: enterX, y: b2.top - 1 }
                         ];
                     } else {
-                        pts = [
-                            { x: startX, y: b1.cy },
-                            { x: startX, y: exitY },
-                            { x: enterX, y: exitY },
-                            { x: enterX, y: b2.top - 1 }
-                        ];
-                        if (Math.abs(exitY - b1.cy) < 0.5) {
+                        var exitY = allocateHorizontalY(b1.cy, startX, enterX, 1);
+                        if (Math.abs(exitY - b1.cy) < 0.8) {
                             pts = [
                                 { x: startX, y: b1.cy },
                                 { x: enterX, y: b1.cy },
                                 { x: enterX, y: b2.top - 1 }
                             ];
+                        } else {
+                            var stubX = goRight ? (startX + 6) : (startX - 6);
+                            pts = [
+                                { x: startX, y: b1.cy },
+                                { x: stubX, y: b1.cy },
+                                { x: stubX, y: exitY },
+                                { x: enterX, y: exitY },
+                                { x: enterX, y: b2.top - 1 }
+                            ];
                         }
                     }
                 } else if (sameCol && !isAdjacent) {
-                    // Melompati baris pada kolom sama -> gunakan koridor KIRI (atau KANAN jika diminta)
                     var useRight = (forceExitPort === 'right');
                     if (useRight) {
-                        var prefRX = Math.min(b1.tdRight - 4, b1.right + 10);
-                        if (prefRX <= b1.right + 4) prefRX = b1.right + 9;
+                        var prefRX = Math.min(b1.tdRight - 4, b1.right + 11);
+                        if (prefRX <= b1.right + 4) prefRX = b1.right + 10;
                         var rx = allocateVerticalX(prefRX, b1.cy, b2.cy, 1);
                         var eyR = b2.cy + claimEntryOffset(b2.id, 'right');
                         pts = [
@@ -1736,8 +1727,8 @@ function drawConnectors() {
                             { x: b2.right + 1, y: eyR }
                         ];
                     } else {
-                        var prefLX = Math.max(b1.tdLeft + 4, b1.left - 10);
-                        if (prefLX >= b1.left - 4) prefLX = b1.left - 9;
+                        var prefLX = Math.max(b1.tdLeft + 4, b1.left - 11);
+                        if (prefLX >= b1.left - 4) prefLX = b1.left - 10;
                         var lx = allocateVerticalX(prefLX, b1.cy, b2.cy, -1);
                         var eyL = b2.cy + claimEntryOffset(b2.id, 'left');
                         pts = [
@@ -1748,14 +1739,13 @@ function drawConnectors() {
                         ];
                     }
                 } else {
-                    // Melompati baris ke kolom berbeda
                     var toRight = b2.cx > b1.cx;
                     if (forceExitPort === 'bottom') {
-                        var dropY = allocateHorizontalY(b1.bottom + 7, b1.cx, b2.cx, 1);
-                        var prefCorr = toRight ? Math.min(b2.left - 8, b2.tdLeft + 6) : Math.max(b2.right + 8, b2.tdRight - 6);
+                        var dropY = allocateHorizontalY(b1.bottom + 8, b1.cx, b2.cx, 1);
+                        var prefCorr = toRight ? Math.min(b2.left - 9, b2.tdLeft + 6) : Math.max(b2.right + 9, b2.tdRight - 6);
                         var cxLane = allocateVerticalX(prefCorr, dropY, b2.cy, toRight ? -1 : 1);
-                        var targetSide = toRight ? 'left' : 'right';
-                        var ey = b2.cy + claimEntryOffset(b2.id, targetSide);
+                        var tSideB = toRight ? 'left' : 'right';
+                        var ey = b2.cy + claimEntryOffset(b2.id, tSideB);
                         pts = [
                             { x: b1.cx, y: b1.bottom },
                             { x: b1.cx, y: dropY },
@@ -1767,8 +1757,8 @@ function drawConnectors() {
                         var exitSideR = (forceExitPort === 'right') || (!forceExitPort && toRight);
                         var sX = exitSideR ? b1.right : b1.left;
                         var prefLane = toRight
-                            ? Math.min(b2.left - 8, b2.tdLeft + 6)
-                            : Math.max(b2.right + 8, b2.tdRight - 6);
+                            ? Math.min(b2.left - 9, b2.tdLeft + 6)
+                            : Math.max(b2.right + 9, b2.tdRight - 6);
                         var vLane = allocateVerticalX(prefLane, b1.cy, b2.cy, toRight ? -1 : 1);
                         var tSide = toRight ? 'left' : 'right';
                         var tY = b2.cy + claimEntryOffset(b2.id, tSide);
@@ -1808,8 +1798,7 @@ function drawConnectors() {
                         { x: b2.right + 1, y: enterRY }
                     ];
                 } else {
-                    // Target di atas sebelah kanan: keluar kanan -> naik lewat koridor kiri kolom target -> masuk kiri target
-                    var prefUpR = Math.min(b2.left - 8, b2.tdLeft + 6);
+                    var prefUpR = Math.min(b2.left - 9, b2.tdLeft + 6);
                     var upRX = allocateVerticalX(prefUpR, b2.cy, b1.cy, -1);
                     var enterUpY = b2.cy + claimEntryOffset(b2.id, 'left');
                     pts = [
@@ -1822,6 +1811,9 @@ function drawConnectors() {
             }
 
             if (pts.length < 2) return;
+
+            // Daftarkan SELURUH segmen garis agar panah berikutnya tidak pernah tumpang tindih
+            registerPolylineLanes(pts);
 
             var dParts = ['M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1)];
             for (var k = 1; k < pts.length; k++) {
@@ -1842,36 +1834,58 @@ function drawConnectors() {
             }
         }
 
-        // Pilih port keluar yang strictly berbeda untuk Cabang 1 dan Cabang 2 pada Belah Ketupat
-        function chooseDecisionPorts(curEl, elTarget1, elTarget2) {
+        // Pemetaan sisi keluar (port) non-crossing secara komprehensif untuk Belah Ketupat
+        function chooseDecisionPorts(curEl, el1, el2, isAdj1, isAdj2) {
             var p1 = 'bottom';
             var p2 = 'right';
-
             if (!curEl) return { p1: p1, p2: p2 };
-            var bc = getBox(curEl);
-            var b1 = elTarget1 ? getBox(elTarget1) : null;
-            var b2 = elTarget2 ? getBox(elTarget2) : null;
 
-            // Tentukan port paling alami untuk Cabang 1 (Ya)
-            if (b1) {
-                if (b1.cy > bc.cy) {
-                    if (Math.abs(b1.cx - bc.cx) < 2.5) p1 = 'bottom';
-                    else p1 = 'bottom'; // Cabang 1 ke bawah selalu keluar dari bawah agar samping bebas untuk Cabang 2
-                } else {
-                    p1 = (b1.cx < bc.cx - 3) ? 'left' : 'right';
-                }
+            var bc = getBox(curEl);
+            var b1 = el1 ? getBox(el1) : null;
+            var b2 = el2 ? getBox(el2) : null;
+
+            function relPos(b) {
+                if (!b) return 'none';
+                var dx = b.cx - bc.cx;
+                var dy = b.cy - bc.cy;
+                if (Math.abs(dx) < 3) return dy > 0 ? 'down' : 'up';
+                if (dx > 0) return dy > 0 ? 'down-right' : 'up-right';
+                return dy > 0 ? 'down-left' : 'up-left';
             }
 
-            // Tentukan port Cabang 2 (Tidak) agar TIDAK pernah sama dengan p1
-            if (b2) {
-                if (b2.cx < bc.cx - 3) {
-                    p2 = (p1 !== 'left') ? 'left' : 'right';
-                } else if (b2.cx > bc.cx + 3) {
-                    p2 = (p1 !== 'right') ? 'right' : 'left';
-                } else {
-                    // Kolom sama (umumnya loop balik ke atas)
-                    p2 = (p1 !== 'right') ? 'right' : 'left';
-                }
+            var r1 = relPos(b1);
+            var r2 = relPos(b2);
+
+            if (r1 === 'down' && r2 === 'up') { p1 = 'bottom'; p2 = 'right'; }
+            else if (r1 === 'up' && r2 === 'down') { p1 = 'right'; p2 = 'bottom'; }
+            else if (r1 === 'down' && (r2 === 'down-right' || r2 === 'up-right')) { p1 = 'bottom'; p2 = 'right'; }
+            else if (r1 === 'down' && (r2 === 'down-left' || r2 === 'up-left')) { p1 = 'bottom'; p2 = 'left'; }
+            else if ((r1 === 'down-right' || r1 === 'up-right') && r2 === 'down') { p1 = 'right'; p2 = 'bottom'; }
+            else if ((r1 === 'down-left' || r1 === 'up-left') && r2 === 'down') { p1 = 'left'; p2 = 'bottom'; }
+            else if ((r1 === 'down-right' || r1 === 'up-right') && (r2 === 'down-left' || r2 === 'up-left')) { p1 = 'right'; p2 = 'left'; }
+            else if ((r1 === 'down-left' || r1 === 'up-left') && (r2 === 'down-right' || r2 === 'up-right')) { p1 = 'left'; p2 = 'right'; }
+            else if (r1 === 'down' && r2 === 'down') {
+                if (isAdj1) { p1 = 'bottom'; p2 = 'left'; }
+                else if (isAdj2) { p1 = 'left'; p2 = 'bottom'; }
+                else { p1 = 'left'; p2 = 'right'; }
+            }
+            else if (r1 === 'up' && r2 === 'up') { p1 = 'left'; p2 = 'right'; }
+            else if ((r1 === 'down-right' || r1 === 'up-right') && (r2 === 'down-right' || r2 === 'up-right')) {
+                p1 = isAdj1 ? 'right' : 'bottom';
+                p2 = (p1 === 'right') ? 'bottom' : 'right';
+            }
+            else if ((r1 === 'down-left' || r1 === 'up-left') && (r2 === 'down-left' || r2 === 'up-left')) {
+                p1 = isAdj1 ? 'left' : 'bottom';
+                p2 = (p1 === 'left') ? 'bottom' : 'left';
+            }
+            else {
+                if (r1 === 'down-left' || r1 === 'up-left') p1 = 'left';
+                else if (r1 === 'down-right' || r1 === 'up-right') p1 = 'right';
+                else p1 = 'bottom';
+
+                if (r2 === 'down-right' || r2 === 'up-right' || r2 === 'up') p2 = (p1 !== 'right') ? 'right' : 'left';
+                else if (r2 === 'down-left' || r2 === 'up-left') p2 = (p1 !== 'left') ? 'left' : 'right';
+                else p2 = (p1 !== 'bottom') ? 'bottom' : 'right';
             }
 
             if (p1 === p2) {
@@ -1893,7 +1907,7 @@ function drawConnectors() {
             var curEl = document.getElementById('shape-' + i);
             if (!curEl) continue;
 
-            // Terminator - Selesai / Berhenti: TIDAK menggambar panah keluar
+            // Terminator - Selesai / Berhenti: menghentikan panah di langkah ini
             if (s.jenis === 'end') {
                 continue;
             }
@@ -1923,23 +1937,24 @@ function drawConnectors() {
                     el2 = document.getElementById('offpage-out-' + p);
                 }
 
-                var ports = chooseDecisionPorts(curEl, el1, el2);
-                usedExitPorts['shape-' + i] = [ports.p1, ports.p2];
+                var isAdj1 = (t1 === i + 1) || (el1 && el1.id === 'offpage-out-' + p);
+                var isAdj2 = (t2 === i + 1) || (el2 && el2.id === 'offpage-out-' + p);
+                var ports = chooseDecisionPorts(curEl, el1, el2, isAdj1, isAdj2);
 
-                // Cabang 1 (Ya): label diletakkan di PANGKAL panah
+                // Cabang 1 (Ya): label di PANGKAL panah
                 if (el1) {
                     connectElements(curEl, el1, {
-                        isAdjacent: (t1 === i + 1) || (el1.id === 'offpage-out-' + p),
+                        isAdjacent: isAdj1,
                         label: lbl1,
                         exitPort: ports.p1,
                         preferEndLabel: false
                     });
                 }
 
-                // Cabang 2 (Tidak): label diletakkan di UJUNG panah (anti tumpang tindih dengan Cabang 1)
+                // Cabang 2 (Tidak): port terpisah & label di UJUNG panah
                 if (el2) {
                     connectElements(curEl, el2, {
-                        isAdjacent: (t2 === i + 1) || (el2.id === 'offpage-out-' + p),
+                        isAdjacent: isAdj2,
                         label: lbl2,
                         exitPort: ports.p2,
                         preferEndLabel: true
@@ -1948,7 +1963,7 @@ function drawConnectors() {
             } else {
                 // Langkah KOTAK (process) atau Terminator Mulai (start)
                 var nextIdx = i + 1;
-                if (s.jenis === 'process' && s.nextTarget !== undefined && s.nextTarget !== '' && !isNaN(s.nextTarget)) {
+                if (s.jenis === 'process' && s.nextTarget !== undefined && String(s.nextTarget).trim() !== '' && !isNaN(s.nextTarget)) {
                     nextIdx = parseInt(s.nextTarget, 10) - 1;
                 }
 
