@@ -469,22 +469,24 @@ input:focus, select:focus, textarea:focus {
 .logo-cell {
     text-align: center;
     vertical-align: middle;
-    padding: 4px 6px !important;
+    padding: 3.5mm 4mm !important;
     width: 44%;
 }
 
 .sop-logo-img {
-    height: 40px;
+    height: 24mm;
     width: auto;
+    max-width: 30mm;
     object-fit: contain;
     display: block;
-    margin: 0 auto 3px auto;
+    margin: 1mm auto 3.5mm auto;
 }
 
 .instansi-text {
     font-weight: bold;
     font-size: var(--sop-instansi-size);
-    line-height: 1.18;
+    line-height: 1.24;
+    text-transform: uppercase;
 }
 
 .meta-lbl {
@@ -507,9 +509,19 @@ input:focus, select:focus, textarea:focus {
 
 .sig-cell {
     text-align: center;
-    vertical-align: top;
+    vertical-align: middle;
     font-size: var(--sop-meta-size);
-    padding: 3px 5px !important;
+    line-height: 1.2;
+    padding: 4px 6px !important;
+}
+
+.sig-space {
+    height: 16mm;
+}
+
+.sig-nama {
+    font-weight: bold;
+    text-decoration: underline;
 }
 
 .sop-meta-grid {
@@ -708,7 +720,12 @@ input:focus, select:focus, textarea:focus {
 }
 
 body.is-landscape .sop-logo-img {
-    height: 36px;
+    height: 20mm;
+    margin: 0.5mm auto 2.5mm auto;
+}
+
+body.is-landscape .sig-space {
+    height: 13mm;
 }
 
 /* MEDIA PRINT PRESISI TANPA PERGESERAN KOORDINAT */
