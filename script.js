@@ -1,5 +1,5 @@
 // ==========================================================================
-// SOP AP Builder Pro v4.0 by Anwar Hidayat (Build 4.3)
+// SOP AP Builder Pro v4.0 by Anwar Hidayat (Build 4.4)
 // Standar PermenPANRB No. 35/2012
 // - Fix: selector '.sop-table tbody' saat hitung paginasi halaman 1
 // - Fix: ukuran font 100% seragam di seluruh bagian dokumen (10/11/12 pt)
@@ -1027,8 +1027,8 @@ function buildHeaderPageOne(data) {
             '<td class="meta-lbl">DISAHKAN OLEH</td>' +
             '<td class="sig-cell">' +
                 '<div>KEPALA ' + escapeHtml(data.puskesmas).toUpperCase() + '</div>' +
-                '<div style="height: 22px;"></div>' +
-                '<div style="font-weight: bold; text-decoration: underline;">' + escapeHtml(data.kaPuskesmas) + '</div>' +
+                '<div class="sig-space"></div>' +
+                '<div class="sig-nama">' + escapeHtml(data.kaPuskesmas) + '</div>' +
                 '<div>NIP. ' + escapeHtml(data.nipKa) + '</div>' +
             '</td>' +
         '</tr>' +
