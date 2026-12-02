@@ -1,9 +1,9 @@
 // ==========================================================================
-// SOP AP Builder Pro v4.0 by Anwar Hidayat (Build 4.2)
+// SOP AP Builder Pro v4.0 by Anwar Hidayat (Build 4.3)
 // Standar PermenPANRB No. 35/2012
-// - Kompatibel 100% dengan Simpan & Upload CSV v4.0
-// - Halaman 1 lebih lega menampung 2–5 langkah meski identitas padat
-// - Penguncian tinggi baris + SVG tertambat ke tabel (anti-drift saat print)
+// - Fix: selector '.sop-table tbody' saat hitung paginasi halaman 1
+// - Fix: ukuran font 100% seragam di seluruh bagian dokumen (10/11/12 pt)
+// - Presisi panah & kompatibilitas Simpan/Upload CSV tetap dipertahankan utuh
 // ==========================================================================
 
 var PAPER_MODES = {
@@ -13,11 +13,11 @@ var PAPER_MODES = {
     'f4-landscape': { w: '330mm', h: '215mm', landscape: true,  label: 'F4 Landscape' }
 };
 
-// Isi tabel tetap persis Arial 10 / 11 / 12 pt; blok identitas & kepala tabel proporsional padat
+// Ukuran font SERAGAM di seluruh bagian dokumen SOP (Identitas, Meta, Kepala Tabel, Langkah, & Historis)
 var FONT_PRESETS = {
-    10: { body: '10pt', th: '8.5pt', meta: '8.5pt', title: '10pt',   instansi: '9pt' },
-    11: { body: '11pt', th: '9pt',   meta: '9pt',   title: '10.5pt', instansi: '9.5pt' },
-    12: { body: '12pt', th: '9.5pt', meta: '9.5pt', title: '11pt',   instansi: '10pt' }
+    10: { body: '10pt', th: '10pt', meta: '10pt', title: '10pt', instansi: '10pt' },
+    11: { body: '11pt', th: '11pt', meta: '11pt', title: '11pt', instansi: '11pt' },
+    12: { body: '12pt', th: '12pt', meta: '12pt', title: '12pt', instansi: '12pt' }
 };
 
 var currentPaperMode = 'a4-portrait';
@@ -284,7 +284,7 @@ function printSOP() {
 }
 
 // ==========================================================================
-// SIMPAN & UPLOAD DRAF SOP DALAM FORMAT CSV (TIDAK DIUBAH — 100% KOMPATIBEL)
+// SIMPAN & UPLOAD DRAF SOP DALAM FORMAT CSV (100% KOMPATIBEL v4.0)
 // ==========================================================================
 
 function csvEscape(val) {
@@ -365,7 +365,7 @@ function saveToCSV() {
     lines.push(csvRow(['TIPE', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12']));
 
     var metaFields = [
-        ['appVersion', '4.2'],
+        ['appVersion', '4.3'],
         ['paperMode', currentPaperMode],
         ['fontSize', String(currentFontSize)],
         ['offPageStyle', currentOffPageStyle],
@@ -587,7 +587,6 @@ function uploadFromCSV(event) {
             renderHistorisBuilder();
             updatePreview();
 
-            // Pastikan paginasi dihitung ulang setelah seluruh perubahan style kertas/font benar-benar terkomit
             requestAnimationFrame(function () {
                 updatePreview();
             });
@@ -939,28 +938,30 @@ function buildColgroupHtml() {
         wOut = 10.5;
         wKet = 100 - (wNo + wUraian + wPelTotal + wKel + wWaktu + wOut);
     } else {
-        wNo = 4;
         if (n <= 3) {
-            wPelTotal = 27.5;
-            wUraian = 28;
-            wKel = 11.5;
+            wNo = 4;
+            wUraian = 27.5;
+            wPelTotal = 27;
+            wKel = 12.5;
             wWaktu = 6.5;
             wOut = 11;
             wKet = 11.5;
         } else if (n === 4) {
-            wPelTotal = 31.5;
-            wUraian = 26;
-            wKel = 11;
+            wNo = 3.8;
+            wUraian = 25.2;
+            wPelTotal = 31;
+            wKel = 12;
             wWaktu = 6.5;
             wOut = 10.5;
-            wKet = 10.5;
+            wKet = 11;
         } else {
-            wPelTotal = 35.5;
-            wUraian = 24;
-            wKel = 10.5;
+            wNo = 3.5;
+            wUraian = 23.5;
+            wPelTotal = 35;
+            wKel = 11.5;
             wWaktu = 6;
             wOut = 10;
-            wKet = 10;
+            wKet = 10.5;
         }
     }
 
@@ -1184,7 +1185,7 @@ function computeDynamicPageRanges(container, data) {
     var ranges = [];
     var cursor = 0;
     var pageIdx = 0;
-    var PRINT_ROW_BUFFER = 3; // Bantalan 3px/baris agar metrik huruf cetak PDF tidak mengubah tinggi baris
+    var PRINT_ROW_BUFFER = 3;
 
     while (cursor < stepsList.length) {
         var tempPage = document.createElement('div');
@@ -1203,7 +1204,8 @@ function computeDynamicPageRanges(container, data) {
 
         var maxBodyHeight = getPageMaxContentHeight(tempPage);
         var pageBody = tempPage.querySelector('.page-body');
-        var tbody = tempPage.querySelector('tbody');
+        // FIX PENTING: targetkan langsung '.sop-table tbody' (bukan tbody milik tabel kop identitas!)
+        var tbody = tempPage.querySelector('.sop-table tbody');
 
         if (pageIdx > 0) {
             var prevPelaksana = stepsList[cursor - 1] ? stepsList[cursor - 1].pelaksana : pelaksanaList[0];
@@ -1267,7 +1269,6 @@ function lockRowExactHeight(tr, hPx) {
     }
 }
 
-// Kunci tinggi thead & baris konektor agar identik di layar dan cetak PDF
 function lockStaticTableRows(pageDiv) {
     var headRows = pageDiv.querySelectorAll('.sop-table thead tr');
     for (var h = 0; h < headRows.length; h++) {
@@ -1281,7 +1282,6 @@ function lockStaticTableRows(pageDiv) {
     }
 }
 
-// Menutup penuh tinggi tabel hingga margin bawah untuk halaman penuh (bukan halaman terakhir)
 function balanceFullPageTableHeight(pageDiv) {
     lockStaticTableRows(pageDiv);
     var maxBodyHeight = getPageMaxContentHeight(pageDiv);
@@ -1306,7 +1306,6 @@ function balanceFullPageTableHeight(pageDiv) {
             lockRowExactHeight(stepRows[j], targetH);
         }
 
-        // Pass ke-2 koreksi presisi 1 px akibat border-collapse
         var residual = Math.floor(maxBodyHeight - pageBody.offsetHeight);
         if (residual !== 0) {
             var lastRow = stepRows[stepRows.length - 1];
@@ -1320,7 +1319,6 @@ function balanceFullPageTableHeight(pageDiv) {
     }
 }
 
-// Kunci tinggi tiap baris di halaman terakhir (+3px bantalan) agar tidak terjadi drift panah saat cetak PDF
 function stabilizeLastPageRowHeights(pageDiv) {
     lockStaticTableRows(pageDiv);
     var maxBodyHeight = getPageMaxContentHeight(pageDiv);
@@ -1494,7 +1492,6 @@ function drawConnectors() {
         var allShapeBoxes = [];
         var usedEntryCounts = {};
 
-        // Inset 1px agar jangkar panah menyentuh persis garis stroke simbol SVG
         function getBox(el) {
             var r = el.getBoundingClientRect();
             var td = el.closest('td');
