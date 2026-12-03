@@ -3,44 +3,58 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SOP AP Builder Pro v4.0 by Anwar Hidayat</title>
+    <title>Dokumen Akreditasi Puskesmas Builder Pro v1.0 by Anwar Hidayat</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=4.4">
+    <link rel="stylesheet" href="style.css?v=1.0">
     <style id="dynamicPagePrintStyle">@page { size: 210mm 297mm; margin: 0; }</style>
 </head>
 <body>
 
     <header class="navbar no-print">
         <div class="brand">
-            <i class="fa-solid fa-notes-medical"></i>
+            <i class="fa-solid fa-file-signature"></i>
             <div>
-                <span class="brand-title">SOP AP Builder Pro v4.0 by Anwar Hidayat</span>
-                <span class="brand-sub">Standar PermenPANRB No. 35/2012 — Generator SOP Administrasi Pemerintahan</span>
+                <span class="brand-title">Dokumen Akreditasi Builder Pro v1.0 by Anwar Hidayat</span>
+                <span class="brand-sub">Generator SK Kepala Puskesmas (Lex Specialis), Pedoman &amp; Panduan Akreditasi FKTP</span>
             </div>
         </div>
 
         <div class="navbar-controls">
-            <div class="paper-switcher" role="group" aria-label="Pilih Ukuran dan Orientasi Kertas">
+            <!-- SWITCHER 3 MODE DOKUMEN -->
+            <div class="paper-switcher doc-switcher" role="group" aria-label="Pilih Jenis Dokumen">
+                <span class="switcher-label"><i class="fa-solid fa-folder-open"></i> Dokumen:</span>
+                <button type="button" class="doc-btn active" data-doc="sk" onclick="setDocMode('sk')">
+                    <i class="fa-solid fa-gavel"></i> SK Kapus
+                </button>
+                <button type="button" class="doc-btn" data-doc="pedoman" onclick="setDocMode('pedoman')">
+                    <i class="fa-solid fa-book"></i> Pedoman
+                </button>
+                <button type="button" class="doc-btn" data-doc="panduan" onclick="setDocMode('panduan')">
+                    <i class="fa-solid fa-book-open"></i> Panduan
+                </button>
+            </div>
+
+            <!-- SWITCHER UKURAN & ORIENTASI KERTAS -->
+            <div class="paper-switcher" role="group" aria-label="Pilih Ukuran Kertas">
                 <span class="switcher-label"><i class="fa-solid fa-file-lines"></i> Kertas:</span>
-                <button type="button" class="paper-btn active" data-mode="a4-portrait" onclick="setPaperMode('a4-portrait')">A4 Portrait</button>
-                <button type="button" class="paper-btn" data-mode="a4-landscape" onclick="setPaperMode('a4-landscape')">A4 Landscape</button>
-                <button type="button" class="paper-btn" data-mode="f4-portrait" onclick="setPaperMode('f4-portrait')">F4 Portrait</button>
-                <button type="button" class="paper-btn" data-mode="f4-landscape" onclick="setPaperMode('f4-landscape')">F4 Landscape</button>
+                <button type="button" class="paper-btn active" data-mode="a4-portrait" onclick="setPaperMode('a4-portrait')">A4</button>
+                <button type="button" class="paper-btn" data-mode="f4-portrait" onclick="setPaperMode('f4-portrait')">F4</button>
+                <button type="button" class="paper-btn" data-mode="a4-landscape" onclick="setPaperMode('a4-landscape')">A4-L</button>
+                <button type="button" class="paper-btn" data-mode="f4-landscape" onclick="setPaperMode('f4-landscape')">F4-L</button>
             </div>
 
-            <div class="paper-switcher" role="group" aria-label="Pilih Ukuran Huruf Arial">
-                <span class="switcher-label"><i class="fa-solid fa-font"></i> Arial:</span>
-                <button type="button" class="font-btn" data-font="10" onclick="setFontSize(10)">10 pt</button>
-                <button type="button" class="font-btn active" data-font="11" onclick="setFontSize(11)">11 pt</button>
-                <button type="button" class="font-btn" data-font="12" onclick="setFontSize(12)">12 pt</button>
-            </div>
-
-            <div class="paper-switcher" role="group" aria-label="Pilih Isi Simbol Off-Page Connector">
-                <span class="switcher-label"><i class="fa-solid fa-diagram-next"></i> Off-Page:</span>
-                <button type="button" class="offpage-btn active" data-offpage="none" onclick="setOffPageStyle('none')" title="Kosong (Sesuai Contoh Lampiran PermenPANRB 35/2012)">Kosong</button>
-                <button type="button" class="offpage-btn" data-offpage="number" onclick="setOffPageStyle('number')" title="Angka (1, 2, 3, dst)">1,2,3</button>
-                <button type="button" class="offpage-btn" data-offpage="letter" onclick="setOffPageStyle('letter')" title="Huruf (A, B, C, dst)">A,B,C</button>
+            <!-- SWITCHER FONT & UKURAN -->
+            <div class="paper-switcher" role="group" aria-label="Pilih Jenis dan Ukuran Huruf">
+                <span class="switcher-label"><i class="fa-solid fa-font"></i></span>
+                <select id="selFontFamily" class="nav-font-select" onchange="setFontFamily(this.value)" title="Jenis Huruf Dokumen">
+                    <option value="bookman">Bookman Old Style</option>
+                    <option value="arial">Arial</option>
+                    <option value="times">Times New Roman</option>
+                </select>
+                <button type="button" class="font-btn" data-font="10" onclick="setFontSize(10)">10</button>
+                <button type="button" class="font-btn" data-font="11" onclick="setFontSize(11)">11</button>
+                <button type="button" class="font-btn active" data-font="12" onclick="setFontSize(12)">12</button>
             </div>
 
             <span class="badge" id="pageSummaryBadge">
@@ -48,14 +62,14 @@
             </span>
 
             <div class="nav-file-actions">
-                <button type="button" class="btn btn-outline btn-nav-action" onclick="saveToCSV()" title="Simpan seluruh isian SOP ke berkas CSV">
+                <button type="button" class="btn btn-outline btn-nav-action" onclick="saveToCSV()" title="Simpan seluruh isian dokumen aktif ke berkas CSV">
                     <i class="fa-solid fa-floppy-disk"></i> Simpan CSV
                 </button>
-                <button type="button" class="btn btn-outline btn-nav-action" onclick="document.getElementById('inpUploadCSV').click()" title="Muat ulang isian SOP dari berkas CSV">
+                <button type="button" class="btn btn-outline btn-nav-action" onclick="document.getElementById('inpUploadCSV').click()" title="Muat ulang isian dokumen dari berkas CSV">
                     <i class="fa-solid fa-upload"></i> Upload CSV
                 </button>
                 <input type="file" id="inpUploadCSV" accept=".csv,text/csv" style="display:none;" onchange="uploadFromCSV(event)">
-                <button type="button" class="btn btn-success btn-nav-print" onclick="printSOP()">
+                <button type="button" class="btn btn-success btn-nav-print" onclick="printDocument()">
                     <i class="fa-solid fa-print"></i> Cetak / PDF
                 </button>
             </div>
@@ -66,7 +80,7 @@
         <aside class="sidebar no-print">
             <!-- KARTU SIMPAN / MUAT CSV CEPAT -->
             <div class="card">
-                <div class="card-header"><i class="fa-solid fa-database"></i> Manajemen Berkas Draf SOP (CSV)</div>
+                <div class="card-header"><i class="fa-solid fa-database"></i> Manajemen Berkas Draf (CSV)</div>
                 <div class="card-body" style="padding: 0.85rem 1.1rem;">
                     <div class="form-row">
                         <button type="button" class="btn btn-primary btn-sm" onclick="saveToCSV()">
@@ -76,147 +90,321 @@
                             <i class="fa-solid fa-upload"></i> Upload CSV
                         </button>
                     </div>
-                    <small class="help-text">Simpan seluruh isian formulir ke berkas CSV agar dapat dilanjutkan atau diedit kembali kapan saja.</small>
+                    <small class="help-text">Mendukung penyimpanan dan pemuatan otomatis untuk SK Kepala Puskesmas, Pedoman, maupun Panduan.</small>
                 </div>
             </div>
 
-            <!-- KARTU IDENTITAS INSTANSI -->
+            <!-- KARTU IDENTITAS INSTANSI (STATIS BERSAMA 3 MODE) -->
             <div class="card">
-                <div class="card-header"><i class="fa-solid fa-building-columns"></i> Identitas Instansi (Statis)</div>
+                <div class="card-header"><i class="fa-solid fa-building-columns"></i> Identitas Instansi &amp; Pimpinan</div>
                 <div class="card-body">
                     <div class="form-group">
                         <label>Logo Daerah (Opsional Unggah Kustom)</label>
                         <input type="file" id="inpLogoFile" accept="image/*" onchange="handleLogoUpload(event)">
-                        <small class="help-text">Default memakai berkas <code>Lambang_Bondowoso.jpg</code> di repositori.</small>
+                        <small class="help-text">Default memakai <code>Lambang_Bondowoso.jpg</code> di repositori.</small>
                     </div>
                     <div class="form-group"><label>Pemerintah Daerah</label><input type="text" id="cfgPemda" value="PEMERINTAH KABUPATEN BONDOWOSO" oninput="updatePreview()"></div>
-                    <div class="form-group"><label>Dinas Kesehatan</label><input type="text" id="cfgDinas" value="DINAS KESEHATAN KABUPATEN BONDOWOSO" oninput="updatePreview()"></div>
+                    <div class="form-group"><label>Dinas Kesehatan</label><input type="text" id="cfgDinas" value="DINAS KESEHATAN" oninput="updatePreview()"></div>
                     <div class="form-group"><label>Nama Puskesmas / Instansi</label><input type="text" id="cfgPuskesmas" value="UPTD PUSKESMAS JAMBESARI" oninput="updatePreview()"></div>
-                    <div class="form-group"><label>Nama Kepala Puskesmas / Pimpinan</label><input type="text" id="cfgKaPuskesmas" value="drg. Noeri Rustianti" oninput="updatePreview()"></div>
-                    <div class="form-group"><label>NIP Kepala Puskesmas / Pimpinan</label><input type="text" id="cfgNipKa" value="19761018 200604 2 015" oninput="updatePreview()"></div>
+                    <div class="form-group"><label>Alamat Kop Surat (Baris 1)</label><input type="text" id="cfgAlamat1" value="Jl. Raya Jambesari, Kec. Jambesari Darussholah, Kabupaten Bondowoso 68263" oninput="updatePreview()"></div>
+                    <div class="form-group"><label>Kontak Kop Surat (Baris 2 — Opsional)</label><input type="text" id="cfgAlamat2" value="Email: puskesmasjambesari@gmail.com | Laman: bondowosokab.go.id" oninput="updatePreview()"></div>
+                    <div class="form-group"><label>Tempat / Kota Penetapan</label><input type="text" id="cfgKota" value="Bondowoso" oninput="updatePreview()"></div>
+
+                    <hr class="divider">
+                    <div class="lex-notice">
+                        <i class="fa-solid fa-scale-balanced"></i>
+                        <span><strong>Aturan Lex Specialis SK:</strong> Sesuai UU No. 12/2011 &amp; Permendagri No. 1/2023, penandatangan <strong>SK</strong> ditulis <strong>HURUF KAPITAL TANPA GELAR, PANGKAT, &amp; NIP</strong>. Sedangkan untuk <strong>Pedoman/Panduan</strong> menggunakan nama lengkap bergelar &amp; NIP.</span>
+                    </div>
+                    <div class="form-group">
+                        <label>Nama Pejabat Penandatangan SK (Tanpa Gelar &amp; NIP)</label>
+                        <input type="text" id="cfgNamaSK" value="NOERI RUSTIANTI" oninput="updatePreview()" placeholder="Contoh: NOERI RUSTIANTI">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Nama Kapus (Pedoman/Panduan)</label>
+                            <input type="text" id="cfgKaPuskesmas" value="drg. Noeri Rustianti" oninput="updatePreview()">
+                        </div>
+                        <div class="form-group">
+                            <label>NIP Kapus (Pedoman/Panduan)</label>
+                            <input type="text" id="cfgNipKa" value="19761018 200604 2 015" oninput="updatePreview()">
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <!-- KARTU KONTEN SOP -->
-            <div class="card">
-                <div class="card-header"><i class="fa-solid fa-pen-to-square"></i> Konten SOP (Dinamis)</div>
+            <!-- ============================================================ -->
+            <!-- PANEL 1: EDITOR SK KEPALA PUSKESMAS                          -->
+            <!-- ============================================================ -->
+            <div class="card" id="panelSK">
+                <div class="card-header"><i class="fa-solid fa-gavel"></i> Konten SK Kepala Puskesmas</div>
                 <div class="card-body">
-                    <div class="form-group"><label>Nama / Judul SOP</label><input type="text" id="inpJudul" value="Pendaftaran Pasien Rawat Inap" oninput="updatePreview()"></div>
-
-                    <!-- TABEL INPUT NOMOR SOP FLEKSIBEL (OTOMATIS + EDIT MANUAL) -->
                     <div class="form-group">
-                        <label>Pengaturan Nomor SOP (Dapat Diubah Manual untuk Instansi Lain)</label>
+                        <label>Judul SK (Tentang ...)</label>
+                        <textarea id="skJudul" rows="2" oninput="skState.judul=this.value; updatePreview()"></textarea>
+                    </div>
+
+                    <!-- NOMOR SK -->
+                    <div class="form-group">
+                        <label>Pengaturan Nomor SK (Default: 188/{no}/430.9.3.15/2026)</label>
                         <table class="nomor-input-table">
                             <thead>
                                 <tr>
-                                    <th>Kode Awalan</th>
+                                    <th>Kode</th>
                                     <th>No. Urut</th>
-                                    <th>Kode Unit / Jenis</th>
+                                    <th>Kode Unit</th>
                                     <th>Tahun</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td><input type="text" id="inpKodeDepan" value="400.7" oninput="syncNomorSOPFromParts()" placeholder="400.7"></td>
-                                    <td><input type="text" id="inpNoSOP" value="001" oninput="syncNomorSOPFromParts()" placeholder="001"></td>
-                                    <td><input type="text" id="inpKodeUnit" value="SOP/430.9.3.15" oninput="syncNomorSOPFromParts()" placeholder="SOP/430.9.3.15"></td>
-                                    <td><input type="text" id="inpTahun" value="" oninput="syncNomorSOPFromParts()" placeholder="Tahun"></td>
+                                    <td><input type="text" id="skKodeDepan" oninput="syncNomorSKFromParts()"></td>
+                                    <td><input type="text" id="skNoUrut" oninput="syncNomorSKFromParts()"></td>
+                                    <td><input type="text" id="skKodeUnit" oninput="syncNomorSKFromParts()"></td>
+                                    <td><input type="text" id="skTahun" oninput="syncNomorSKFromParts()"></td>
                                 </tr>
                             </tbody>
                         </table>
                         <div class="nomor-final-wrap">
-                            <input type="text" id="inpNomorSOPLengkap" value="" oninput="onManualNomorSOPInput()" placeholder="Nomor SOP lengkap yang tampil pada dokumen...">
-                            <button type="button" class="btn btn-sm btn-ghost" style="width:auto; white-space:nowrap;" onclick="resetNomorSOPAuto()" title="Susun ulang dari tabel di atas">
+                            <input type="text" id="skNomorLengkap" oninput="onManualNomorSKInput()" placeholder="Nomor SK lengkap...">
+                            <button type="button" class="btn btn-sm btn-ghost" style="width:auto;" onclick="resetNomorSKAuto()" title="Susun ulang dari tabel">
                                 <i class="fa-solid fa-rotate-left"></i>
                             </button>
                         </div>
-                        <small class="help-text">Otomatis tersusun dari tabel di atas (Tahun otomatis mengikuti sistem), atau ubah langsung kolom teks Nomor SOP lengkap secara bebas.</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Tanggal Penetapan SK</label>
+                        <input type="date" id="skTanggal" oninput="skState.tanggal=this.value; updatePreview()">
+                    </div>
+
+                    <div class="checkbox-stack">
+                        <label class="check-option">
+                            <input type="checkbox" id="skShowKop" checked onchange="skState.showKop=this.checked; updatePreview()">
+                            <span>Tampilkan Kop Surat Resmi di Halaman 1</span>
+                        </label>
+                        <label class="check-option">
+                            <input type="checkbox" id="skShowRahmat" checked onchange="skState.showRahmat=this.checked; updatePreview()">
+                            <span>Sertakan "DENGAN RAHMAT TUHAN YANG MAHA ESA"</span>
+                        </label>
+                        <label class="check-option">
+                            <input type="checkbox" id="skNomorColon" onchange="skState.nomorColon=this.checked; updatePreview()">
+                            <span>Gunakan tanda titik dua pada baris NOMOR (Opsional)</span>
+                        </label>
+                    </div>
+
+                    <hr class="divider">
+                    <div class="section-head-inline">
+                        <label class="section-label">1. Konsiderans: Menimbang (a, b, c...)</label>
+                        <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addSKListItem('menimbang')"><i class="fa-solid fa-plus"></i> Tambah</button>
+                    </div>
+                    <small class="help-text" style="margin-bottom:8px;">Sesuai aturan perundang-undangan, tiap butir diawali kata <code>bahwa</code> (huruf kecil) dan diakhiri tanda <code>;</code>.</small>
+                    <div id="skMenimbangContainer"></div>
+
+                    <hr class="divider">
+                    <div class="section-head-inline">
+                        <label class="section-label">2. Dasar Hukum: Mengingat (1, 2, 3...)</label>
+                        <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addSKListItem('mengingat')"><i class="fa-solid fa-plus"></i> Tambah</button>
+                    </div>
+                    <small class="help-text" style="margin-bottom:8px;">Susun berurutan dari hierarki tertinggi (UU, PP, Perpres, Permenkes, Perda, Perbup).</small>
+                    <div id="skMengingatContainer"></div>
+
+                    <hr class="divider">
+                    <div class="section-head-inline">
+                        <label class="section-label">3. Memperhatikan (Opsional)</label>
+                        <button type="button" class="btn btn-sm btn-ghost" style="width:auto;" onclick="addSKListItem('memperhatikan')"><i class="fa-solid fa-plus"></i> Tambah</button>
+                    </div>
+                    <div id="skMemperhatikanContainer"></div>
+
+                    <hr class="divider">
+                    <div class="section-head-inline">
+                        <label class="section-label">4. Diktum (KESATU, KEDUA, ...)</label>
+                        <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addSKListItem('diktum')"><i class="fa-solid fa-plus"></i> Tambah</button>
+                    </div>
+                    <div id="skDiktumContainer"></div>
+
+                    <hr class="divider">
+                    <div class="section-head-inline">
+                        <label class="section-label">5. Tembusan (Opsional)</label>
+                        <button type="button" class="btn btn-sm btn-ghost" style="width:auto;" onclick="addSKListItem('tembusan')"><i class="fa-solid fa-plus"></i> Tambah</button>
+                    </div>
+                    <div id="skTembusanContainer"></div>
+
+                    <hr class="divider">
+                    <div class="form-group">
+                        <label class="section-label">6. Lampiran Keputusan (Halaman Baru)</label>
+                        <div class="radio-group">
+                            <label class="radio-option">
+                                <input type="radio" name="optLampiranSK" id="radLampiranTidak" value="tidak" onchange="toggleSKLampiran(false)">
+                                <span>Tidak Ada</span>
+                            </label>
+                            <label class="radio-option">
+                                <input type="radio" name="optLampiranSK" id="radLampiranYa" value="ya" checked onchange="toggleSKLampiran(true)">
+                                <span>Sertakan Lampiran</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div id="skLampiranWrapper">
+                        <div class="form-group">
+                            <label>Judul Lampiran</label>
+                            <input type="text" id="skLampiranJudul" oninput="skState.lampiran.judul=this.value; updatePreview()">
+                        </div>
+                        <div class="form-group">
+                            <label>Pengantar / Uraian Lampiran (Opsional)</label>
+                            <textarea id="skLampiranIntro" rows="2" placeholder="Uraian singkat sebelum tabel atau isi lampiran berbentuk teks..." oninput="skState.lampiran.intro=this.value; updatePreview()"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Header Kolom Tabel Lampiran (Pisahkan dengan tanda koma)</label>
+                            <input type="text" id="skLampiranCols" placeholder="No, Nama, Jabatan dalam Tim, Keterangan" oninput="updateSKLampiranCols(this.value)">
+                            <small class="help-text">Kosongkan kolom jika Lampiran hanya berupa narasi teks tanpa tabel.</small>
+                        </div>
+                        <div class="section-head-inline" style="margin-bottom:6px;">
+                            <label class="section-label" style="margin-bottom:0;">Baris Data Tabel Lampiran</label>
+                            <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addSKLampiranRow()"><i class="fa-solid fa-plus"></i> Baris</button>
+                        </div>
+                        <div id="skLampiranRowsContainer"></div>
+
+                        <div class="form-group" style="margin-top:8px;">
+                            <label>Catatan / Uraian Penutup Lampiran (Opsional)</label>
+                            <textarea id="skLampiranOutro" rows="2" placeholder="Uraian tugas atau catatan tambahan di bawah tabel..." oninput="skState.lampiran.outro=this.value; updatePreview()"></textarea>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn btn-success" onclick="printDocument()"><i class="fa-solid fa-print"></i> Cetak / Ekspor PDF</button>
+                </div>
+            </div>
+
+            <!-- ============================================================ -->
+            <!-- PANEL 2: EDITOR PEDOMAN & PANDUAN AKREDITASI                 -->
+            <!-- ============================================================ -->
+            <div class="card" id="panelBook" style="display:none;">
+                <div class="card-header" id="panelBookHeader"><i class="fa-solid fa-book"></i> Konten Pedoman Akreditasi</div>
+                <div class="card-body">
+                    <!-- PRESET STRUKTUR AKREDITASI -->
+                    <div class="preset-bar" id="bookPresetBar"></div>
+
+                    <div class="form-group">
+                        <label id="lblBookJudul">Judul Pedoman</label>
+                        <textarea id="bookJudul" rows="2" oninput="getActiveBook().judul=this.value; updatePreview()"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Subjudul / Ruang Lingkup Klaster / Unit (Opsional pada Cover)</label>
+                        <input type="text" id="bookSubjudul" oninput="getActiveBook().subjudul=this.value; updatePreview()" placeholder="Contoh: Integrasi Layanan Primer (ILP) Klaster 1">
+                    </div>
+
+                    <!-- NOMOR PEDOMAN / PANDUAN -->
+                    <div class="form-group">
+                        <label id="lblBookNomor">Pengaturan Nomor (Default: 400.7/{no}/430.9.3.15/2026)</label>
+                        <table class="nomor-input-table">
+                            <thead>
+                                <tr>
+                                    <th>Kode</th>
+                                    <th>No. Urut</th>
+                                    <th>Kode Unit</th>
+                                    <th>Tahun</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><input type="text" id="bookKodeDepan" oninput="syncNomorBookFromParts()"></td>
+                                    <td><input type="text" id="bookNoUrut" oninput="syncNomorBookFromParts()"></td>
+                                    <td><input type="text" id="bookKodeUnit" oninput="syncNomorBookFromParts()"></td>
+                                    <td><input type="text" id="bookTahun" oninput="syncNomorBookFromParts()"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div class="nomor-final-wrap">
+                            <input type="text" id="bookNomorLengkap" oninput="onManualNomorBookInput()" placeholder="Nomor lengkap dokumen...">
+                            <button type="button" class="btn btn-sm btn-ghost" style="width:auto;" onclick="resetNomorBookAuto()" title="Susun ulang dari tabel">
+                                <i class="fa-solid fa-rotate-left"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Penyusun / Tim Penyusun (Tampil di Cover)</label>
+                        <input type="text" id="bookPenyusun" oninput="getActiveBook().penyusun=this.value; updatePreview()" placeholder="Tim Penyusun Dokumen Akreditasi">
                     </div>
 
                     <div class="form-row">
-                        <div class="form-group"><label>Tanggal Pembuatan</label><input type="date" id="inpTglBuat" value="" oninput="updatePreview()"></div>
-                        <div class="form-group"><label>Tanggal Revisi</label><input type="date" id="inpTglRevisi" value="" oninput="updatePreview()"></div>
-                    </div>
-
-                    <div class="form-group"><label>Tanggal Efektif</label><input type="date" id="inpTglEfektif" value="" oninput="updatePreview()"></div>
-
-                    <hr class="divider">
-                    <label class="section-label">1. Dasar Hukum (Regulasi Terbaru)</label>
-                    <div class="tag-list" id="listDasarHukum"></div>
-                    <div class="inline-add">
-                        <input type="text" id="inpDasarHukum" placeholder="Undang-Undang / Permenkes" onkeydown="if(event.key==='Enter'){event.preventDefault();addDasarHukum();}">
-                        <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addDasarHukum()"><i class="fa-solid fa-plus"></i></button>
-                    </div>
-
-                    <hr class="divider">
-                    <label class="section-label">2. Keterkaitan</label>
-                    <div class="tag-list" id="listKeterkaitan"></div>
-                    <div class="inline-add">
-                        <input type="text" id="inpKeterkaitan" placeholder="SOP lain yang terkait" onkeydown="if(event.key==='Enter'){event.preventDefault();addKeterkaitan();}">
-                        <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addKeterkaitan()"><i class="fa-solid fa-plus"></i></button>
-                    </div>
-
-                    <hr class="divider">
-                    <div class="form-group"><label>3. Peringatan</label><textarea id="inpPeringatan" rows="2" oninput="updatePreview()">Apabila prosedur tidak dilakukan dengan teliti, maka pelayanan rawat inap terhambat.</textarea></div>
-
-                    <div class="form-group"><label>4. Kualifikasi Pelaksana</label><textarea id="inpKualifikasi" rows="2" oninput="updatePreview()">1. Memiliki kemampuan komunikasi yang baik&#10;2. Menguasai sistem pelayanan pendaftaran</textarea></div>
-
-                    <div class="form-group"><label>5. Peralatan dan Perlengkapan</label><textarea id="inpPeralatan" rows="2" oninput="updatePreview()">1. Komputer &amp; Printer&#10;2. Berkas Rekam Medis</textarea></div>
-
-                    <div class="form-group"><label>6. Pencatatan dan Pendataan</label><textarea id="InpPencatatan" rows="2" oninput="updatePreview()">Dicatat dalam buku register dan diinput ke dalam database SIMPUS.</textarea></div>
-
-                    <hr class="divider">
-                    <label class="section-label">7. Pelaksana / Subjek Terlibat (Aktor Internal)</label>
-                    <div class="tag-list" id="listPelaksana"></div>
-                    <div class="inline-add">
-                        <input type="text" id="inpNamaPelaksana" placeholder="Nama Pelaksana / Staf" onkeydown="if(event.key==='Enter'){event.preventDefault();addPelaksana();}">
-                        <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addPelaksana()"><i class="fa-solid fa-plus"></i></button>
-                    </div>
-
-                    <hr class="divider">
-                    <label class="section-label">8. Langkah-Langkah &amp; Bagan Alir (Flowchart)</label>
-                    <div style="display: flex; gap: 6px; margin-bottom: 10px;">
-                        <button type="button" class="btn btn-sm btn-primary" style="flex: 2;" onclick="addStepRow()"><i class="fa-solid fa-plus-circle"></i> Tambah Langkah</button>
-                        <button type="button" class="btn btn-sm btn-danger" style="flex: 1;" onclick="clearSteps()"><i class="fa-solid fa-trash-can"></i> Bersihkan</button>
-                    </div>
-                    <div id="stepsBuilderContainer"></div>
-
-                    <hr class="divider">
-                    <!-- LEMBAR HISTORIS PERUBAHAN -->
-                    <div class="form-group">
-                        <label class="section-label">9. Lembar Historis Perubahan</label>
-                        <div class="radio-group">
-                            <label class="radio-option">
-                                <input type="radio" name="optHistoris" id="radHistorisTidak" value="tidak" checked onchange="toggleHistoris(false)">
-                                <span>Tidak</span>
-                            </label>
-                            <label class="radio-option">
-                                <input type="radio" name="optHistoris" id="radHistorisYa" value="ya" onchange="toggleHistoris(true)">
-                                <span>Ya</span>
-                            </label>
+                        <div class="form-group">
+                            <label>Tahun pada Cover</label>
+                            <input type="text" id="bookTahunCover" oninput="getActiveBook().tahunCover=this.value; updatePreview()">
+                        </div>
+                        <div class="form-group">
+                            <label>Tanggal Pengesahan</label>
+                            <input type="date" id="bookTanggal" oninput="getActiveBook().tanggal=this.value; updatePreview()">
                         </div>
                     </div>
 
-                    <div id="historisBuilderWrapper" style="display: none;">
-                        <div style="display: flex; gap: 6px; margin-bottom: 8px;">
-                            <button type="button" class="btn btn-sm btn-primary" onclick="addHistorisRow()">
-                                <i class="fa-solid fa-plus-circle"></i> Tambah Baris Historis
-                            </button>
-                        </div>
-                        <div id="historisBuilderContainer"></div>
+                    <hr class="divider">
+                    <label class="section-label">Opsi Halaman Depan &amp; Tata Letak</label>
+                    <div class="checkbox-stack">
+                        <label class="check-option">
+                            <input type="checkbox" id="bookShowPengesahan" onchange="getActiveBook().showPengesahan=this.checked; toggleBookExtraSections(); updatePreview()">
+                            <span>Tampilkan Lembar Pengesahan</span>
+                        </label>
+                        <label class="check-option">
+                            <input type="checkbox" id="bookShowKataPengantar" onchange="getActiveBook().showKataPengantar=this.checked; toggleBookExtraSections(); updatePreview()">
+                            <span>Tampilkan Kata Pengantar</span>
+                        </label>
+                        <label class="check-option">
+                            <input type="checkbox" id="bookShowDaftarIsi" onchange="getActiveBook().showDaftarIsi=this.checked; updatePreview()">
+                            <span>Tampilkan Daftar Isi Otomatis (Nomor Halaman Akurat)</span>
+                        </label>
+                        <label class="check-option">
+                            <input type="checkbox" id="bookBabNewPage" onchange="getActiveBook().babNewPage=this.checked; updatePreview()">
+                            <span>Setiap BAB Baru Mulai di Halaman Baru</span>
+                        </label>
+                        <label class="check-option">
+                            <input type="checkbox" id="bookShowRunningHeader" onchange="getActiveBook().showRunningHeader=this.checked; updatePreview()">
+                            <span>Tampilkan Header Dokumen &amp; Nomor Halaman Isi</span>
+                        </label>
                     </div>
 
-                    <button type="button" class="btn btn-success" onclick="printSOP()"><i class="fa-solid fa-print"></i> Cetak / Ekspor PDF</button>
+                    <div id="bookPengesahanWrap" style="margin-top:8px;">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Jabatan Penyusun / Pemeriksa</label>
+                                <input type="text" id="bookJabatanPenyusun" oninput="getActiveBook().jabatanPenyusun=this.value; updatePreview()">
+                            </div>
+                            <div class="form-group">
+                                <label>Nama Penyusun / PJ Mutu</label>
+                                <input type="text" id="bookNamaPenyusun" oninput="getActiveBook().namaPenyusun=this.value; updatePreview()">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>NIP Penyusun / PJ Mutu</label>
+                            <input type="text" id="bookNipPenyusun" oninput="getActiveBook().nipPenyusun=this.value; updatePreview()">
+                        </div>
+                    </div>
+
+                    <div id="bookKataPengantarWrap" style="margin-top:8px;">
+                        <div class="form-group">
+                            <label>Isi Kata Pengantar</label>
+                            <textarea id="bookKataPengantar" rows="4" oninput="getActiveBook().kataPengantar=this.value; updatePreview()"></textarea>
+                        </div>
+                    </div>
+
+                    <hr class="divider">
+                    <div class="section-head-inline" style="margin-bottom:6px;">
+                        <label class="section-label" style="margin-bottom:0;">Struktur BAB &amp; Sub-BAB</label>
+                        <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addBookChapter()">
+                            <i class="fa-solid fa-plus-circle"></i> Tambah BAB
+                        </button>
+                    </div>
+                    <small class="help-text" style="margin-bottom:10px;">Tip: Awali baris dengan <code>1. </code>, <code>a. </code>, atau <code>- </code> untuk daftar berindentasi rapi. Gunakan format <code>| Kolom 1 | Kolom 2 |</code> untuk menyisipkan tabel otomatis di dalam BAB.</small>
+                    <div id="bookChaptersContainer"></div>
+
+                    <button type="button" class="btn btn-success" onclick="printDocument()"><i class="fa-solid fa-print"></i> Cetak / Ekspor PDF</button>
                 </div>
             </div>
         </aside>
 
-        <!-- CONTAINER MULTI HALAMAN PREVIEW DINAMIS -->
-        <section class="preview-area" id="previewAreaContainer">
-            <!-- Halaman dirender secara dinamis -->
-        </section>
+        <!-- AREA PREVIEW MULTI-HALAMAN DINAMIS -->
+        <section class="preview-area" id="previewAreaContainer"></section>
     </main>
 
-    <script src="script.js?v=4.4"></script>
+    <script src="script.js?v=1.0"></script>
 </body>
 </html>
