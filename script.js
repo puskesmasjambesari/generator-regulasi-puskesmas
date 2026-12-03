@@ -1,9 +1,14 @@
 // ==========================================================================
-// Dokumen Akreditasi Puskesmas Builder Pro v2.0 by Anwar Hidayat
+// Dokumen Akreditasi Puskesmas Builder Pro v2.1 by Anwar Hidayat
 // 3-in-1 Generator:
 // 1. SK Kepala Puskesmas (Lex Specialis, Spasi 1/1.5, Catchword, Multi-Lampiran)
 // 2. Pedoman Akreditasi (Cover, Pengesahan Sejajar, Footer, Tabel Sub-BAB, Multi-Lampiran)
 // 3. Panduan Akreditasi (Cover, Pengesahan Sejajar, Footer, Tabel Sub-BAB, Multi-Lampiran)
+// Fix v2.1:
+// - Perbaikan total mesin paginasi kontinu (tidak pindah halaman per paragraf/baris)
+// - Pindah section HANYA antar BAB (Pedoman/Panduan) & antar Isi SK <-> Lampiran
+// - Judul Lampiran Pedoman & Panduan rata kiri
+// - Nomor dokumen di Footer tidak pernah terpotong elipsis
 // ==========================================================================
 
 var PAPER_MODES = {
@@ -106,7 +111,7 @@ var skState = {
         'Segala biaya yang timbul akibat ditetapkannya Keputusan ini dibebankan pada anggaran UPTD Puskesmas Jambesari sesuai ketentuan peraturan perundang-undangan.',
         'Keputusan ini mulai berlaku sejak tanggal ditetapkan, dengan ketentuan apabila di kemudian hari terdapat kekeliruan akan dilakukan perbaikan sebagaimana mestinya.'
     ],
-    // Default SK tanpa tembusan (user dapat menambahkan via tombol Tambah)
+    // Default SK tanpa tembusan (dapat ditambahkan melalui tombol Tambah)
     tembusan: [],
     // Multi-Lampiran SK
     lampirans: [createDefaultSKLampiran(0)]
@@ -967,7 +972,7 @@ function addBookLampiran() {
     var bk = getActiveBook();
     if (!bk.lampirans) bk.lampirans = [];
     bk.lampirans.push({
-        judul: 'LAMPIRAN ' + (bk.lampirans.length + 1),
+        judul: 'Formulir / Dokumen Lampiran ' + (bk.lampirans.length + 1),
         intro: '',
         tables: [],
         outro: ''
@@ -1014,7 +1019,7 @@ function renderBookLampiransBuilder() {
         html += '<button type="button" class="btn btn-xs btn-danger" onclick="removeBookLampiran(' + i + ')"><i class="fa-solid fa-trash"></i></button>';
         html += '</div></div>';
 
-        html += '<div class="form-group" style="margin-bottom:6px;"><label>Judul ' + lbl + '</label>' +
+        html += '<div class="form-group" style="margin-bottom:6px;"><label>Judul ' + lbl + ' (Rata Kiri)</label>' +
             '<input type="text" value="' + escapeHtml(lp.judul || '') + '" oninput="getActiveBook().lampirans[' + i + '].judul=this.value; updatePreview()"></div>';
 
         html += '<div class="form-group" style="margin-bottom:6px;"><label>Isi / Narasi Lampiran (Opsional)</label>' +
@@ -1158,7 +1163,7 @@ function appendDynamicTablesAsBlocks(blocks, tables) {
 }
 
 // ==========================================================================
-// MESIN PAGINASI OTOMATIS (ALIRAN KONTINU, PECAH TABEL PER BARIS, & SECTION TRACKING)
+// MESIN PAGINASI OTOMATIS KONTINU (FIX v2.1: UKUR TINGGI AKTUAL .page-body)
 // ==========================================================================
 
 function createDocPageShell(options) {
@@ -1167,14 +1172,21 @@ function createDocPageShell(options) {
     page.className = 'doc-page' + (options.isCover ? ' cover-page' : '') + (options.isSK ? ' mode-sk' : '');
 
     var innerHtml = '<div class="page-body"></div>';
+
+    var bottomInner = '';
     if (options.isSK) {
-        innerHtml += '<div class="sk-catchword"></div>';
+        bottomInner += '<div class="sk-catchword">&nbsp;</div>';
     }
     if (options.footerHtml) {
-        innerHtml += '<div class="page-running-footer' + (options.isBookFooter ? ' book-footer' : '') + '">' + options.footerHtml + '</div>';
+        bottomInner += '<div class="page-running-footer' + (options.isBookFooter ? ' book-footer' : '') + '">' + options.footerHtml + '</div>';
     } else if (options.footerText) {
-        innerHtml += '<div class="page-running-footer">' + escapeHtml(options.footerText) + '</div>';
+        bottomInner += '<div class="page-running-footer">' + escapeHtml(options.footerText) + '</div>';
     }
+
+    if (bottomInner) {
+        innerHtml += '<div class="page-bottom-meta">' + bottomInner + '</div>';
+    }
+
     page.innerHTML = innerHtml;
     return page;
 }
@@ -1183,11 +1195,13 @@ function getAvailableBodyHeight(pageEl) {
     var comp = window.getComputedStyle(pageEl);
     var padT = parseFloat(comp.paddingTop) || 0;
     var padB = parseFloat(comp.paddingBottom) || 0;
-    var catchEl = pageEl.querySelector('.sk-catchword');
-    var ftr = pageEl.querySelector('.page-running-footer');
-    var catchH = catchEl ? catchEl.offsetHeight : 0;
-    var ftrH = ftr ? (ftr.offsetHeight + 2) : 0;
-    return Math.floor(pageEl.clientHeight - padT - padB - catchH - ftrH) - 3;
+    var bottomMeta = pageEl.querySelector('.page-bottom-meta');
+    var bottomH = bottomMeta ? Math.ceil(bottomMeta.getBoundingClientRect().height) : 0;
+    return Math.floor(pageEl.clientHeight - padT - padB - bottomH) - 4;
+}
+
+function getCurrentBodyHeight(bodyEl) {
+    return Math.ceil(bodyEl.getBoundingClientRect().height);
 }
 
 function createTableElementSkeleton(cols) {
@@ -1246,7 +1260,7 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
             }
         }
 
-        // PENANGANAN TABEL PANJANG: PECAH PER BARIS OTOMATIS DENGAN ULANG THEAD
+        // PENANGANAN TABEL: ALIR KONTINU, PECAH PER BARIS HANYA JIKA MELUAP KE HALAMAN BERIKUTNYA
         if (blk.isTable) {
             var cols = blk.cols || [];
             var rows = blk.rows || [];
@@ -1265,7 +1279,7 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
             currentBody.appendChild(tblEl);
 
             if (rows.length === 0) {
-                if (currentBody.scrollHeight > maxH && currentBody.children.length > (capNode ? 2 : 1)) {
+                if (getCurrentBodyHeight(currentBody) > maxH && currentBody.children.length > (capNode ? 2 : 1)) {
                     if (capNode) currentBody.removeChild(capNode);
                     currentBody.removeChild(tblEl);
                     openNewPage(sectionCounter);
@@ -1279,7 +1293,7 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
                 var tr = createTableRowElement(rows[r], cols.length);
                 tbodyEl.appendChild(tr);
 
-                if (currentBody.scrollHeight > maxH) {
+                if (getCurrentBodyHeight(currentBody) > maxH) {
                     if (tbodyEl.children.length === 1) {
                         var prevSiblingCount = currentBody.children.length - (capNode ? 2 : 1);
                         if (prevSiblingCount > 0) {
@@ -1326,7 +1340,7 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
             insertedNodes.push({ node: node, blk: blocks[g] });
         }
 
-        if (currentBody.scrollHeight > maxH && currentBody.children.length > insertedNodes.length) {
+        if (getCurrentBodyHeight(currentBody) > maxH && currentBody.children.length > insertedNodes.length) {
             for (var rm = 0; rm < insertedNodes.length; rm++) {
                 currentBody.removeChild(insertedNodes[rm].node);
             }
@@ -1399,7 +1413,7 @@ function buildSKBlocks(idData) {
         });
     }
 
-    // 2. Judul SK (dengan +0.5 spasi ekstra antara Nomor-Judul & Judul-Dengan Rahmat Tuhan)
+    // 2. Judul SK (+0.5 spasi antara Nomor-Judul & Judul-Dengan Rahmat Tuhan)
     var nomorPrefix = skState.nomorColon ? 'NOMOR : ' : 'NOMOR ';
     var rahmatHtml = skState.showRahmat
         ? '<div class="sk-title-gap-extra"></div><div class="sk-title-line">DENGAN RAHMAT TUHAN YANG MAHA ESA</div>'
@@ -1521,7 +1535,7 @@ function buildSKBlocks(idData) {
         });
     }
 
-    // 10. Multi-Lampiran SK (Pindah Section Hanya Antara Isi SK->Lampiran & Antar Lampiran)
+    // 10. Multi-Lampiran SK (Pindah Section HANYA Antara Isi SK->Lampiran & Antar Lampiran)
     var lamps = skState.lampirans || [];
     for (var li = 0; li < lamps.length; li++) {
         var lp = lamps[li];
@@ -1582,7 +1596,7 @@ function renderSKPreview(container, idData) {
         });
     });
 
-    // Sisipkan Catchword (1 kata terakhir + ...) di paling bawah kanan saat pindah halaman dalam section yang sama
+    // Catchword (1 kata terakhir + ...) di paling bawah kanan HANYA saat pindah halaman dalam section yang sama
     var pages = result.pages;
     for (var p = 0; p < pages.length; p++) {
         var catchEl = pages[p].querySelector('.sk-catchword');
@@ -1742,16 +1756,21 @@ function buildBookBodyBlocks(book) {
         }
     }
 
-    // 2. Multi-Lampiran Pedoman / Panduan (Pindah section setiap Lampiran)
+    // 2. Multi-Lampiran Pedoman / Panduan (Judul Rata Kiri, Pindah Section Setiap Lampiran)
     var lamps = book.lampirans || [];
     for (var li = 0; li < lamps.length; li++) {
         var lp = lamps[li];
         var lampLbl = lamps.length === 1 ? 'LAMPIRAN' : ('LAMPIRAN ' + getRoman(li));
+        var lampTitleClean = (lp.judul || '').trim().toUpperCase();
+        var lampHeaderHtml = lampTitleClean
+            ? (lampLbl + '<br>' + escapeHtml(lampTitleClean))
+            : lampLbl;
+
         blocks.push({
             anchorId: 'lamp-' + li,
             pageBreakBefore: true,
             keepWithNext: true,
-            html: '<div class="book-bab-header">' + lampLbl + '<br>' + escapeHtml((lp.judul || '').trim().toUpperCase()) + '</div>'
+            html: '<div class="book-lamp-header">' + lampHeaderHtml + '</div>'
         });
 
         var lIntro = parseRichTextToBlocks(lp.intro, false);
@@ -1802,14 +1821,20 @@ function renderBookPreview(container, book, idData) {
         pageCount++;
     }
 
-    // 3. Isi BAB, Sub-BAB, & Lampiran (Informasi Dokumen di FOOTER — Tanpa Header Atas)
-    var footerDocText = escapeHtml((book.judul || '').trim().toUpperCase()) + ' | No. ' + escapeHtml(nomor);
+    // 3. Isi BAB, Sub-BAB, & Lampiran (Judul + Nomor Dokumen + Nomor Halaman di FOOTER)
+    var judulUpper = escapeHtml((book.judul || '').trim().toUpperCase());
+    var nomorSafe = escapeHtml(nomor);
     var bodyBlocks = buildBookBodyBlocks(book);
     var bodyResult = paginateFlowBlocks(container, bodyBlocks, function (idx) {
         if (book.showFooter) {
             return createDocPageShell({
                 isBookFooter: true,
-                footerHtml: '<span class="footer-doc-info">' + footerDocText + '</span><span class="footer-page-num">' + (idx + 1) + '</span>'
+                footerHtml:
+                    '<span class="footer-doc-title">' + judulUpper + '</span>' +
+                    '<span class="footer-doc-right">' +
+                        '<span class="footer-doc-nomor">No. ' + nomorSafe + '</span>' +
+                        '<span class="footer-page-num">' + (idx + 1) + '</span>' +
+                    '</span>'
             });
         }
         return createDocPageShell({});
@@ -1840,8 +1865,9 @@ function renderBookPreview(container, book, idData) {
         var lamps = book.lampirans || [];
         for (var li = 0; li < lamps.length; li++) {
             var lampLbl = lamps.length === 1 ? 'LAMPIRAN' : ('LAMPIRAN ' + getRoman(li));
+            var lpTitle = (lamps[li].judul || '').trim().toUpperCase();
             var lpPage = bodyResult.anchorPageMap['lamp-' + li] || 1;
-            tocRows += '<tr class="toc-row-bab"><td>' + lampLbl + ' &nbsp; ' + escapeHtml((lamps[li].judul || '').trim().toUpperCase()) + '</td><td class="toc-page-cell">' + lpPage + '</td></tr>';
+            tocRows += '<tr class="toc-row-bab"><td>' + lampLbl + (lpTitle ? ' &nbsp; ' + escapeHtml(lpTitle) : '') + '</td><td class="toc-page-cell">' + lpPage + '</td></tr>';
         }
 
         tocBody.innerHTML =
@@ -1923,7 +1949,7 @@ function saveToCSV() {
     lines.push(csvRow(['TIPE', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8']));
 
     var metaPairs = [
-        ['app', 'DokumenAkreditasiBuilderPro_v2'],
+        ['app', 'DokumenAkreditasiBuilderPro_v2.1'],
         ['docMode', currentDocMode],
         ['paperMode', currentPaperMode],
         ['fontFamily', currentFontFamily],
