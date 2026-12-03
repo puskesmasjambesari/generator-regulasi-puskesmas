@@ -1,135 +1,281 @@
 // ==========================================================================
-// SOP AP Builder Pro v4.0 by Anwar Hidayat (Build 4.4)
-// Standar PermenPANRB No. 35/2012
-// - Fix: selector '.sop-table tbody' saat hitung paginasi halaman 1
-// - Fix: ukuran font 100% seragam di seluruh bagian dokumen (10/11/12 pt)
-// - Presisi panah & kompatibilitas Simpan/Upload CSV tetap dipertahankan utuh
+// Dokumen Akreditasi Puskesmas Builder Pro v1.0 by Anwar Hidayat
+// 3-in-1 Generator:
+// 1. SK Kepala Puskesmas (Lex Specialis UU 12/2011 & Permendagri 1/2023)
+// 2. Pedoman Akreditasi Puskesmas (Cover + Pengesahan + Daftar Isi + BAB)
+// 3. Panduan Akreditasi Puskesmas (Cover + Pengesahan + Daftar Isi + BAB)
 // ==========================================================================
 
 var PAPER_MODES = {
-    'a4-portrait':  { w: '210mm', h: '297mm', landscape: false, label: 'A4 Portrait' },
-    'a4-landscape': { w: '297mm', h: '210mm', landscape: true,  label: 'A4 Landscape' },
-    'f4-portrait':  { w: '215mm', h: '330mm', landscape: false, label: 'F4 Portrait' },
-    'f4-landscape': { w: '330mm', h: '215mm', landscape: true,  label: 'F4 Landscape' }
+    'a4-portrait':  { w: '210mm', h: '297mm', landscape: false, label: 'A4' },
+    'f4-portrait':  { w: '215mm', h: '330mm', landscape: false, label: 'F4' },
+    'a4-landscape': { w: '297mm', h: '210mm', landscape: true,  label: 'A4-L' },
+    'f4-landscape': { w: '330mm', h: '215mm', landscape: true,  label: 'F4-L' }
 };
 
-// Ukuran font SERAGAM di seluruh bagian dokumen SOP (Identitas, Meta, Kepala Tabel, Langkah, & Historis)
-var FONT_PRESETS = {
-    10: { body: '10pt', th: '10pt', meta: '10pt', title: '10pt', instansi: '10pt' },
-    11: { body: '11pt', th: '11pt', meta: '11pt', title: '11pt', instansi: '11pt' },
-    12: { body: '12pt', th: '12pt', meta: '12pt', title: '12pt', instansi: '12pt' }
+var FONT_FAMILIES = {
+    bookman: { css: '"Bookman Old Style", Georgia, "Times New Roman", serif', label: 'Bookman' },
+    arial:   { css: 'Arial, Helvetica, sans-serif', label: 'Arial' },
+    times:   { css: '"Times New Roman", Times, serif', label: 'Times' }
 };
 
+var DIKTUM_LABELS = [
+    'KESATU', 'KEDUA', 'KETIGA', 'KEEMPAT', 'KELIMA',
+    'KEENAM', 'KETUJUH', 'KEDELAPAN', 'KESEMBILAN', 'KESEPULUH',
+    'KESEBELAS', 'KEDUABELAS', 'KETIGABELAS', 'KEEMPATBELAS', 'KELIMABELAS',
+    'KEENAMBELAS', 'KETUJUHBELAS', 'KEDELAPANBELAS', 'KESEMBILANBELAS', 'KEDUAPULUH'
+];
+
+var ROMAN_NUMERALS = [
+    'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
+    'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'
+];
+
+var currentDocMode = 'sk'; // 'sk' | 'pedoman' | 'panduan'
 var currentPaperMode = 'a4-portrait';
-var currentFontSize = 11;
-var currentOffPageStyle = 'none'; // 'none' (PermenPANRB 35/2012), 'number' (1,2,3), 'letter' (A,B,C)
-var isManualNomorSOP = false;
+var currentFontFamily = 'bookman';
+var currentFontSize = 12;
 var customLogoDataUrl = '';
-var totalPages = 1;
+var totalRenderedPages = 1;
 
-var showHistoris = false;
-var historisList = [
-    { yangDiubah: '', isiPerubahan: '', tglBerlaku: '' }
-];
-
-var dasarHukumList = [
-    "Undang-Undang Nomor 17 Tahun 2023 tentang Kesehatan",
-    "Peraturan Menteri Kesehatan Nomor 19 Tahun 2024 tentang Penyelenggaraan Pusat Kesehatan Masyarakat"
-];
-
-var keterkaitanList = [
-    "SOP Pendaftaran Pasien Rawat Jalan",
-    "SOP Rekam Medis Pasien"
-];
-
-var pelaksanaList = [
-    "Petugas Pendaftaran",
-    "Perawat Rawat Inap",
-    "Dokter Jaga"
-];
-
-var stepsList = [
-    {
-        kegiatan: "Menerima berkas persyaratan dan meneliti kelengkapan identitas dari pemohon",
-        pelaksana: "Petugas Pendaftaran",
-        jenis: "start",
-        waktu: "3 Menit",
-        kelengkapan: "KTP / Rujukan",
-        output: "Berkas diteliti",
-        keterangan: "",
-        nextTarget: "",
-        q1: "", target1: "", q2: "", target2: ""
-    },
-    {
-        kegiatan: "Apakah kelengkapan persyaratan dan data rekam medis lengkap?",
-        pelaksana: "Petugas Pendaftaran",
-        jenis: "decision",
-        waktu: "1 Menit",
-        kelengkapan: "Berkas",
-        output: "Keputusan",
-        keterangan: "",
-        nextTarget: "",
-        q1: "Ya", target1: "", q2: "Tidak", target2: ""
-    },
-    {
-        kegiatan: "Menginput data rekam medis ke dalam sistem SIMPUS dan membuat kartu rawat inap",
-        pelaksana: "Petugas Pendaftaran",
-        jenis: "process",
-        waktu: "5 Menit",
-        kelengkapan: "SIMPUS",
-        output: "Kartu Rawat Inap",
-        keterangan: "",
-        nextTarget: "",
-        q1: "", target1: "", q2: "", target2: ""
-    },
-    {
-        kegiatan: "Melakukan serah terima pasien dan berkas rekam medis ke ruang perawatan",
-        pelaksana: "Perawat Rawat Inap",
-        jenis: "end",
-        waktu: "5 Menit",
-        kelengkapan: "Berkas RM",
-        output: "Pasien diterima",
-        keterangan: "",
-        nextTarget: "",
-        q1: "", target1: "", q2: "", target2: ""
-    }
-];
+// ==========================================================================
+// STATE DEFAULT MASING-MASING 3 JENIS DOKUMEN
+// ==========================================================================
 
 function getTodayISO() {
     var d = new Date();
-    var y = d.getFullYear();
-    var m = String(d.getMonth() + 1).padStart(2, '0');
-    var day = String(d.getDate()).padStart(2, '0');
-    return y + '-' + m + '-' + day;
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
-function getTodayFileStamp() {
-    var d = new Date();
-    var day = String(d.getDate()).padStart(2, '0');
-    var m = String(d.getMonth() + 1).padStart(2, '0');
-    var y = d.getFullYear();
-    return day + '-' + m + '-' + y;
+function getDefaultYear() {
+    return String(new Date().getFullYear());
 }
+
+var skState = {
+    judul: 'PENETAPAN TIM PENINGKATAN MUTU DAN KESELAMATAN PASIEN UPTD PUSKESMAS JAMBESARI TAHUN ' + getDefaultYear(),
+    kodeDepan: '188',
+    noUrut: '001',
+    kodeUnit: '430.9.3.15',
+    tahun: getDefaultYear(),
+    nomorLengkap: '',
+    isManualNomor: false,
+    tanggal: getTodayISO(),
+    showKop: true,
+    showRahmat: true,
+    nomorColon: false,
+    menimbang: [
+        'bahwa dalam rangka meningkatkan mutu pelayanan kesehatan dan keselamatan pasien secara berkesinambungan di UPTD Puskesmas Jambesari, perlu dibentuk Tim Peningkatan Mutu dan Keselamatan Pasien;',
+        'bahwa berdasarkan pertimbangan sebagaimana dimaksud dalam huruf a, perlu menetapkan Keputusan Kepala UPTD Puskesmas Jambesari tentang Penetapan Tim Peningkatan Mutu dan Keselamatan Pasien UPTD Puskesmas Jambesari Tahun ' + getDefaultYear() + ';'
+    ],
+    mengingat: [
+        'Undang-Undang Nomor 17 Tahun 2023 tentang Kesehatan;',
+        'Peraturan Pemerintah Nomor 28 Tahun 2024 tentang Peraturan Pelaksanaan Undang-Undang Nomor 17 Tahun 2023 tentang Kesehatan;',
+        'Peraturan Menteri Kesehatan Nomor 34 Tahun 2022 tentang Akreditasi Pusat Kesehatan Masyarakat, Klinik, Laboratorium Kesehatan, Unit Transfusi Darah, Tempat Praktik Mandiri Dokter, dan Tempat Praktik Mandiri Dokter Gigi;',
+        'Peraturan Menteri Kesehatan Nomor 19 Tahun 2024 tentang Penyelenggaraan Pusat Kesehatan Masyarakat;'
+    ],
+    memperhatikan: [],
+    diktum: [
+        'Membentuk Tim Peningkatan Mutu dan Keselamatan Pasien UPTD Puskesmas Jambesari Tahun ' + getDefaultYear() + ' dengan susunan keanggotaan dan uraian tugas sebagaimana tercantum dalam Lampiran yang merupakan bagian tidak terpisahkan dari Keputusan ini.',
+        'Tim sebagaimana dimaksud pada Diktum KESATU bertugas merencanakan, melaksanakan, memantau, dan mengevaluasi program peningkatan mutu dan keselamatan pasien serta melaporkan hasilnya secara berkala kepada Kepala UPTD Puskesmas Jambesari.',
+        'Segala biaya yang timbul akibat ditetapkannya Keputusan ini dibebankan pada anggaran UPTD Puskesmas Jambesari sesuai ketentuan peraturan perundang-undangan.',
+        'Keputusan ini mulai berlaku sejak tanggal ditetapkan, dengan ketentuan apabila di kemudian hari terdapat kekeliruan akan dilakukan perbaikan sebagaimana mestinya.'
+    ],
+    tembusan: [
+        'Kepala Dinas Kesehatan Kabupaten Bondowoso;',
+        'Yang bersangkutan untuk dilaksanakan sebagaimana mestinya;',
+        'Arsip.'
+    ],
+    showLampiran: true,
+    lampiran: {
+        judul: 'SUSUNAN TIM PENINGKATAN MUTU DAN KESELAMATAN PASIEN UPTD PUSKESMAS JAMBESARI TAHUN ' + getDefaultYear(),
+        intro: '',
+        cols: ['No', 'Nama / Jabatan', 'Kedudukan dalam Tim', 'Uraian Tugas Pokok'],
+        rows: [
+            ['1', 'Penanggung Jawab Mutu', 'Ketua Tim Mutu', 'Mengkoordinasikan seluruh program peningkatan mutu dan keselamatan pasien'],
+            ['2', 'Koordinator Keselamatan Pasien', 'Anggota', 'Melaksanakan pelaporan insiden keselamatan pasien dan manajemen risiko klinis'],
+            ['3', 'Koordinator PPI', 'Anggota', 'Melaksanakan program pencegahan dan pengendalian infeksi di seluruh unit']
+        ],
+        outro: ''
+    }
+};
+
+function createPedomanPelayananChapters() {
+    return [
+        {
+            judul: 'PENDAHULUAN',
+            intro: '',
+            subs: [
+                { judul: 'Latar Belakang', isi: 'Pusat Kesehatan Masyarakat (Puskesmas) merupakan fasilitas pelayanan kesehatan tingkat pertama yang menyelenggarakan upaya kesehatan masyarakat dan upaya kesehatan perseorangan secara terintegrasi. Dalam rangka menjamin mutu dan kesinambungan pelayanan sesuai standar akreditasi serta Integrasi Layanan Primer (ILP), diperlukan pedoman kerja yang baku sebagai acuan seluruh petugas.' },
+                { judul: 'Tujuan Pedoman', isi: '1. Menjadi acuan operasional bagi seluruh petugas dalam menyelenggarakan pelayanan secara terstandar.\n2. Meningkatkan mutu pelayanan, efektivitas koordinasi antar klaster, serta keselamatan pasien dan sasaran.\n3. Mendukung tercapainya indikator kinerja dan standar akreditasi Puskesmas.' },
+                { judul: 'Ruang Lingkup Pelayanan', isi: 'Pedoman ini berlaku bagi seluruh penyelenggaraan pelayanan kesehatan pada unit kerja dan klaster terkait di lingkungan UPTD Puskesmas Jambesari, mencakup kegiatan promotif, preventif, kuratif, rehabilitatif, dan/atau paliatif.' },
+                { judul: 'Batasan Operasional', isi: '1. Pelayanan Kesehatan Terintegrasi adalah pelayanan berbasis siklus hidup yang dilaksanakan lintas klaster.\n2. Standar Operasional Prosedur (SOP) adalah serangkaian instruksi tertulis yang dibakukan mengenai proses penyelenggaraan aktivitas pelayanan.' },
+                { judul: 'Landasan Hukum', isi: '1. Undang-Undang Nomor 17 Tahun 2023 tentang Kesehatan.\n2. Peraturan Pemerintah Nomor 28 Tahun 2024 tentang Peraturan Pelaksanaan Undang-Undang Nomor 17 Tahun 2023 tentang Kesehatan.\n3. Peraturan Menteri Kesehatan Nomor 34 Tahun 2022 tentang Akreditasi Puskesmas.\n4. Peraturan Menteri Kesehatan Nomor 19 Tahun 2024 tentang Penyelenggaraan Pusat Kesehatan Masyarakat.' }
+            ]
+        },
+        {
+            judul: 'STANDAR KETENAGAAN',
+            intro: '',
+            subs: [
+                { judul: 'Kualifikasi Sumber Daya Manusia', isi: 'Penyelenggaraan pelayanan dilaksanakan oleh tenaga medis, tenaga kesehatan, dan tenaga pendukung kesehatan yang memiliki kompetensi, STR, dan SIP sesuai ketentuan peraturan perundang-undangan.\n\n| No | Jenis Tenaga | Kualifikasi Pendidikan | Jumlah Tersedia | Keterangan |\n| 1 | Dokter Umum | Profesi Dokter | 2 | Memiliki STR & SIP aktif |\n| 2 | Perawat | D3 / Ners | 6 | Memiliki STR & SIP aktif |\n| 3 | Bidan | D3 / Profesi Bidan | 5 | Memiliki STR & SIP aktif |' },
+                { judul: 'Distribusi Ketenagaan', isi: 'Penempatan tenaga diatur berdasarkan analisis beban kerja dan kebutuhan klaster pelayanan agar seluruh jadwal layanan terpenuhi tanpa hambatan.' },
+                { judul: 'Jadwal Kegiatan', isi: 'Pelayanan rawat jalan dilaksanakan setiap hari kerja sesuai jam operasional Puskesmas, sedangkan pelayanan gawat darurat dan persalinan diselenggarakan selama 24 jam dengan sistem pembagian shift.' }
+            ]
+        },
+        {
+            judul: 'STANDAR FASILITAS',
+            intro: '',
+            subs: [
+                { judul: 'Denah Ruang', isi: 'Penataan ruang pelayanan memperhatikan alur pasien yang searah, pemisahan zona infeksius dan non-infeksius, ventilasi yang memadai, serta aksesibilitas bagi penyandang disabilitas dan lansia.' },
+                { judul: 'Standar Fasilitas', isi: 'Seluruh peralatan medis dan non-medis memenuhi standar Kementerian Kesehatan, tercatat dalam ASPAK, dan dilakukan pemeliharaan serta kalibrasi berkala.' }
+            ]
+        },
+        {
+            judul: 'TATA LAKSANA PELAYANAN',
+            intro: '',
+            subs: [
+                { judul: 'Lingkup Kegiatan', isi: 'Mencakup pendaftaran, skrining awal, pengkajian klinis, penegakan diagnosis, tindakan/terapi, edukasi pasien, rujukan internal/eksternal, hingga pemantauan tindak lanjut.' },
+                { judul: 'Metode', isi: 'Pelayanan dilaksanakan dengan pendekatan siklus hidup (Integrasi Layanan Primer), komunikasi efektif, dan kolaborasi antar profesi.' },
+                { judul: 'Langkah Kegiatan', isi: '1. Petugas melakukan identifikasi pasien menggunakan minimal dua identitas.\n2. Petugas melakukan pengkajian awal dan pencatatan pada Rekam Medis Elektronik (RME).\n3. Dokter/tenaga kesehatan memberikan tata laksana sesuai Panduan Praktik Klinis (PPK) dan SOP terkait.\n4. Petugas memberikan edukasi dan mendokumentasikan seluruh hasil layanan.' }
+            ]
+        },
+        {
+            judul: 'LOGISTIK',
+            intro: 'Pengelolaan obat, bahan medis habis pakai (BMHP), reagen, dan alat tulis kantor dilakukan melalui perencanaan kebutuhan (RKO), permintaan teratur ke gudang farmasi/logistik, penyimpanan sesuai standar FEFO/FIFO, serta pencatatan stok berkala.',
+            subs: []
+        },
+        {
+            judul: 'KESELAMATAN SASARAN KEGIATAN / PROGRAM',
+            intro: 'Setiap penyelenggaraan pelayanan dan kegiatan luar gedung wajib menerapkan identifikasi sasaran yang tepat, pengelolaan risiko klinis dan non-klinis, serta pelaporan insiden keselamatan pasien sesuai alur Tim Keselamatan Pasien.',
+            subs: []
+        },
+        {
+            judul: 'KESELAMATAN KERJA',
+            intro: 'Seluruh petugas wajib mematuhi prinsip Kesehatan dan Keselamatan Kerja (K3) serta Pencegahan dan Pengendalian Infeksi (PPI), meliputi penggunaan Alat Pelindung Diri (APD) sesuai indikasi, kebersihan tangan 5 momen, pengelolaan limbah B3 medis, dan penanganan pajanan benda tajam.',
+            subs: []
+        },
+        {
+            judul: 'PENGENDALIAN MUTU',
+            intro: 'Pengendalian mutu dilaksanakan secara berkesinambungan melalui pengukuran Indikator Nasional Mutu (INM), Indikator Mutu Prioritas Puskesmas (IMPP), audit internal, rapat tinjauan manajemen, serta siklus perbaikan PDSA/PDCA.',
+            subs: []
+        },
+        {
+            judul: 'PENUTUP',
+            intro: 'Pedoman ini disusun sebagai acuan operasional bagi seluruh sumber daya manusia di UPTD Puskesmas Jambesari. Evaluasi dan peninjauan ulang pedoman dilakukan secara berkala minimal setiap satu tahun sekali atau apabila terdapat perubahan regulasi yang mendasar.',
+            subs: []
+        }
+    ];
+}
+
+function createPedomanPengorganisasianChapters() {
+    return [
+        { judul: 'PENDAHULUAN', intro: 'Pedoman Pengorganisasian ini disusun untuk memberikan kejelasan struktur, tata hubungan kerja, uraian tugas, wewenang, dan mekanisme pelaporan di lingkungan UPTD Puskesmas Jambesari.', subs: [] },
+        { judul: 'GAMBARAN UMUM PUSKESMAS', intro: 'UPTD Puskesmas Jambesari merupakan unit pelaksana teknis daerah di bawah Dinas Kesehatan Kabupaten Bondowoso yang menyelenggarakan pelayanan kesehatan tingkat pertama bagi masyarakat di wilayah kerjanya.', subs: [] },
+        { judul: 'VISI, MISI, FALSAFAH, NILAI DAN TUJUAN PUSKESMAS', intro: 'Visi, misi, tata nilai, dan tujuan Puskesmas ditetapkan selaras dengan arah pembangunan kesehatan Pemerintah Kabupaten Bondowoso dan kebutuhan masyarakat setempat.', subs: [] },
+        { judul: 'STRUKTUR ORGANISASI PUSKESMAS', intro: 'Struktur organisasi Puskesmas disusun berdasarkan sistem klaster Integrasi Layanan Primer (Klaster 1 Manajemen, Klaster 2 Ibu dan Anak, Klaster 3 Usia Dewasa dan Lanjut Usia, Klaster 4 Penanggulangan Penyakit Menular, serta Lintas Klaster).', subs: [] },
+        { judul: 'STRUKTUR ORGANISASI UNIT KERJA / KLASTER', intro: 'Masing-masing klaster dipimpin oleh Penanggung Jawab Klaster yang bertanggung jawab langsung kepada Kepala Puskesmas.', subs: [] },
+        { judul: 'URAIAN JABATAN', intro: 'Setiap jabatan memiliki uraian tugas pokok, fungsi, tanggung jawab, wewenang, dan persyaratan kompetensi yang ditetapkan melalui Surat Keputusan Kepala Puskesmas.', subs: [] },
+        { judul: 'TATA HUBUNGAN KERJA', intro: 'Tata hubungan kerja meliputi koordinasi internal antar klaster dan lintas klaster serta koordinasi eksternal dengan Dinas Kesehatan, rumah sakit rujukan, lintas sektor, dan jaringan pelayanan kesehatan desa.', subs: [] },
+        { judul: 'POLA KETENAGAAN DAN KUALIFIKASI PERSONIL', intro: 'Perencanaan dan pemenuhan ketenagaan disusun berdasarkan analisis beban kerja (ABK) dan peta jabatan Puskesmas.', subs: [] },
+        { judul: 'KEGIATAN ORIENTASI', intro: 'Setiap pegawai baru wajib mengikuti program orientasi umum dan orientasi khusus unit kerja sebelum melaksanakan tugas pelayanan secara mandiri.', subs: [] },
+        { judul: 'PERTEMUAN / RAPAT', intro: 'Rapat koordinasi diselenggarakan secara rutin melalui Lokakarya Mini Bulanan, Lokakarya Mini Lintas Sektor Triwulanan, rapat klaster, dan Rapat Tinjauan Manajemen.', subs: [] },
+        { judul: 'PELAPORAN', intro: 'Pelaporan kinerja dilaksanakan secara harian, bulanan, triwulanan, dan tahunan kepada Kepala Puskesmas serta Dinas Kesehatan Kabupaten Bondowoso.', subs: [] }
+    ];
+}
+
+function createPanduanDefaultChapters() {
+    return [
+        {
+            judul: 'DEFINISI',
+            intro: 'Identifikasi pasien adalah suatu prosedur untuk memastikan ketepatan identitas individu yang akan menerima pelayanan atau tindakan kesehatan serta mencocokkan pelayanan/tindakan tersebut dengan individu yang tepat, sehingga mencegah terjadinya kesalahan medis.',
+            subs: []
+        },
+        {
+            judul: 'RUANG LINGKUP',
+            intro: 'Panduan ini diterapkan oleh seluruh tenaga medis, tenaga kesehatan, dan petugas pendaftaran pada setiap titik pelayanan di UPTD Puskesmas Jambesari, meliputi:\n1. Sebelum pemberian obat.\n2. Sebelum pengambilan darah atau spesimen klinis lainnya untuk pemeriksaan laboratorium.\n3. Sebelum pelaksanaan tindakan medis atau prosedur diagnostik.\n4. Sebelum penyerahan obat di ruang farmasi dan penyerahan hasil laboratorium.',
+            subs: []
+        },
+        {
+            judul: 'TATA LAKSANA',
+            intro: '',
+            subs: [
+                { judul: 'Prinsip Identifikasi Pasien', isi: '1. Identifikasi dilakukan menggunakan minimal 2 (dua) dari 4 (empat) identitas aktif: Nama Lengkap, Tanggal Lahir, Nomor Rekam Medis, atau Nomor Induk Kependudukan (NIK).\n2. Nomor kamar atau lokasi tempat tidur dilarang digunakan sebagai identitas pasien.\n3. Verifikasi dilakukan dengan mengajukan pertanyaan terbuka (contoh: "Mohon sebutkan nama lengkap dan tanggal lahir Bapak/Ibu").' },
+                { judul: 'Identifikasi pada Kondisi Khusus', isi: '1. Pasien tidak sadar, bayi baru lahir, atau pasien dengan gangguan komunikasi diverifikasi melalui keluarga/pendamping yang sah serta dicocokkan dengan gelang identitas/rekam medis.\n2. Pasien dengan nama yang sama diberi penanda kewaspadaan pada berkas/sistem Rekam Medis Elektronik.' }
+            ]
+        },
+        {
+            judul: 'DOKUMENTASI',
+            intro: '1. Seluruh hasil verifikasi identitas dicatat pada Rekam Medis Elektronik (RME) dan formulir tindakan terkait.\n2. Kepatuhan pelaksanaan identifikasi pasien diaudit secara berkala sebagai bagian dari Indikator Nasional Mutu (INM) dan dilaporkan setiap bulan kepada Tim Mutu Puskesmas.',
+            subs: []
+        }
+    ];
+}
+
+var pedomanState = {
+    docKind: 'PEDOMAN',
+    judul: 'PEDOMAN PENYELENGGARAAN PELAYANAN KESEHATAN KLASTER 1 MANAJEMEN',
+    subjudul: 'Integrasi Layanan Primer (ILP) UPTD Puskesmas Jambesari',
+    kodeDepan: '400.7',
+    noUrut: '001',
+    kodeUnit: '430.9.3.15',
+    tahun: getDefaultYear(),
+    nomorLengkap: '',
+    isManualNomor: false,
+    penyusun: 'Tim Penyusun Dokumen Akreditasi',
+    tahunCover: getDefaultYear(),
+    tanggal: getTodayISO(),
+    showPengesahan: true,
+    showKataPengantar: true,
+    showDaftarIsi: true,
+    babNewPage: true,
+    showRunningHeader: true,
+    jabatanPenyusun: 'Penanggung Jawab Mutu',
+    namaPenyusun: 'Anwar Hidayat, S.KM.',
+    nipPenyusun: '19850101 201001 1 001',
+    kataPengantar: 'Puji syukur kami panjatkan ke hadirat Tuhan Yang Maha Esa atas tersusunnya Pedoman Penyelenggaraan Pelayanan ini di UPTD Puskesmas Jambesari.\n\nPedoman ini disusun sebagai acuan bagi seluruh petugas dalam melaksanakan pelayanan kesehatan yang bermutu, aman, terintegrasi, dan sesuai dengan standar akreditasi Puskesmas serta regulasi yang berlaku.\n\nKami menyadari bahwa pedoman ini masih memerlukan penyempurnaan di masa mendatang. Oleh karena itu, saran dan masukan yang konstruktif sangat kami harapkan demi peningkatan mutu pelayanan kesehatan kepada masyarakat.',
+    chapters: createPedomanPelayananChapters()
+};
+
+var panduanState = {
+    docKind: 'PANDUAN',
+    judul: 'PANDUAN IDENTIFIKASI PASIEN',
+    subjudul: 'Keselamatan Pasien UPTD Puskesmas Jambesari',
+    kodeDepan: '400.7',
+    noUrut: '001',
+    kodeUnit: '430.9.3.15',
+    tahun: getDefaultYear(),
+    nomorLengkap: '',
+    isManualNomor: false,
+    penyusun: 'Tim Keselamatan Pasien UPTD Puskesmas Jambesari',
+    tahunCover: getDefaultYear(),
+    tanggal: getTodayISO(),
+    showPengesahan: true,
+    showKataPengantar: false,
+    showDaftarIsi: true,
+    babNewPage: false,
+    showRunningHeader: true,
+    jabatanPenyusun: 'Koordinator Keselamatan Pasien',
+    namaPenyusun: 'Anwar Hidayat, S.KM.',
+    nipPenyusun: '19850101 201001 1 001',
+    kataPengantar: 'Puji syukur ke hadirat Tuhan Yang Maha Esa, Panduan ini disusun sebagai petunjuk teknis pelaksanaan kegiatan di UPTD Puskesmas Jambesari agar berjalan aman, seragam, dan terukur.',
+    chapters: createPanduanDefaultChapters()
+};
+
+function getActiveBook() {
+    return currentDocMode === 'panduan' ? panduanState : pedomanState;
+}
+
+// ==========================================================================
+// INISIALISASI HALAMAN
+// ==========================================================================
 
 window.addEventListener('DOMContentLoaded', function () {
-    var now = new Date();
-    var todayISO = getTodayISO();
-    var currentYear = String(now.getFullYear());
+    skState.nomorLengkap = assembleNomor(skState.kodeDepan, skState.noUrut, skState.kodeUnit, skState.tahun);
+    pedomanState.nomorLengkap = assembleNomor(pedomanState.kodeDepan, pedomanState.noUrut, pedomanState.kodeUnit, pedomanState.tahun);
+    panduanState.nomorLengkap = assembleNomor(panduanState.kodeDepan, panduanState.noUrut, panduanState.kodeUnit, panduanState.tahun);
 
-    var elTglBuat = document.getElementById('inpTglBuat');
-    var elTglEfektif = document.getElementById('inpTglEfektif');
-    var elTahun = document.getElementById('inpTahun');
-
-    if (elTglBuat && !elTglBuat.value) elTglBuat.value = todayISO;
-    if (elTglEfektif && !elTglEfektif.value) elTglEfektif.value = todayISO;
-    if (elTahun && !elTahun.value.trim()) elTahun.value = currentYear;
-
-    syncNomorSOPFromParts(true);
     applyPaperModeStyles(currentPaperMode);
-    applyFontPreset(currentFontSize);
-    renderTags();
-    renderStepsBuilder();
-    renderHistorisBuilder();
+    applyFontStyles();
+    syncUIForCurrentMode();
     updatePreview();
 
     if (document.fonts && document.fonts.ready) {
@@ -139,62 +285,32 @@ window.addEventListener('DOMContentLoaded', function () {
     }
 });
 
-window.addEventListener('resize', function () {
-    drawConnectors();
-});
-
-window.addEventListener('beforeprint', function () {
-    drawConnectors();
-});
-
-window.addEventListener('afterprint', function () {
-    drawConnectors();
-});
-
 // ==========================================================================
-// PENGATURAN NOMOR SOP (OTOMATIS + MANUAL OVERRIDE)
+// SWITCHER MODE DOKUMEN, KERTAS, FONT, & LOGO
 // ==========================================================================
 
-function assembleNomorSOP() {
-    var depan = (document.getElementById('inpKodeDepan').value || '').trim();
-    var urut = (document.getElementById('inpNoSOP').value || '').trim();
-    var unit = (document.getElementById('inpKodeUnit').value || '').trim();
-    var tahun = (document.getElementById('inpTahun').value || '').trim() || String(new Date().getFullYear());
-    var parts = [];
-    if (depan) parts.push(depan);
-    if (urut) parts.push(urut);
-    if (unit) parts.push(unit);
-    if (tahun) parts.push(tahun);
-    return parts.join('/');
-}
+function setDocMode(mode) {
+    if (mode !== 'sk' && mode !== 'pedoman' && mode !== 'panduan') return;
+    currentDocMode = mode;
 
-function syncNomorSOPFromParts(skipPreview) {
-    isManualNomorSOP = false;
-    var elFinal = document.getElementById('inpNomorSOPLengkap');
-    if (elFinal) {
-        elFinal.value = assembleNomorSOP();
+    // Default tipografi cerdas: SK memakai Bookman Old Style 12pt (Permendagri 1/2023), Pedoman/Panduan Arial 11pt
+    if (mode === 'sk') {
+        currentFontFamily = 'bookman';
+        currentFontSize = 12;
+    } else {
+        currentFontFamily = 'arial';
+        currentFontSize = 11;
     }
-    if (!skipPreview) {
-        updatePreview();
-    }
-}
+    applyFontStyles();
 
-function onManualNomorSOPInput() {
-    isManualNomorSOP = true;
+    var btns = document.querySelectorAll('.doc-btn');
+    for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle('active', btns[i].getAttribute('data-doc') === mode);
+    }
+
+    syncUIForCurrentMode();
     updatePreview();
 }
-
-function resetNomorSOPAuto() {
-    var elTahun = document.getElementById('inpTahun');
-    if (elTahun && !elTahun.value.trim()) {
-        elTahun.value = String(new Date().getFullYear());
-    }
-    syncNomorSOPFromParts(false);
-}
-
-// ==========================================================================
-// PENGATURAN KERTAS, ORIENTASI, UKURAN FONT, OFF-PAGE, & LOGO
-// ==========================================================================
 
 function setPaperMode(modeKey) {
     if (!PAPER_MODES[modeKey]) return;
@@ -205,7 +321,6 @@ function setPaperMode(modeKey) {
     for (var i = 0; i < buttons.length; i++) {
         buttons[i].classList.toggle('active', buttons[i].getAttribute('data-mode') === modeKey);
     }
-
     updatePreview();
 }
 
@@ -213,52 +328,38 @@ function applyPaperModeStyles(modeKey) {
     var cfg = PAPER_MODES[modeKey];
     document.documentElement.style.setProperty('--page-w', cfg.w);
     document.documentElement.style.setProperty('--page-h', cfg.h);
-    document.body.classList.toggle('is-landscape', cfg.landscape);
-
     var printStyleEl = document.getElementById('dynamicPagePrintStyle');
     if (printStyleEl) {
         printStyleEl.textContent = '@page { size: ' + cfg.w + ' ' + cfg.h + '; margin: 0; }';
     }
 }
 
+function setFontFamily(famKey) {
+    if (!FONT_FAMILIES[famKey]) return;
+    currentFontFamily = famKey;
+    applyFontStyles();
+    updatePreview();
+}
+
 function setFontSize(ptVal) {
-    if (!FONT_PRESETS[ptVal]) return;
+    if (ptVal !== 10 && ptVal !== 11 && ptVal !== 12) return;
     currentFontSize = ptVal;
-    applyFontPreset(ptVal);
-
-    var buttons = document.querySelectorAll('.font-btn');
-    for (var i = 0; i < buttons.length; i++) {
-        buttons[i].classList.toggle('active', parseInt(buttons[i].getAttribute('data-font'), 10) === ptVal);
-    }
-
+    applyFontStyles();
     updatePreview();
 }
 
-function applyFontPreset(ptVal) {
-    var p = FONT_PRESETS[ptVal] || FONT_PRESETS[11];
-    var root = document.documentElement;
-    root.style.setProperty('--sop-font-size', p.body);
-    root.style.setProperty('--sop-th-size', p.th);
-    root.style.setProperty('--sop-meta-size', p.meta);
-    root.style.setProperty('--sop-title-size', p.title);
-    root.style.setProperty('--sop-instansi-size', p.instansi);
-}
+function applyFontStyles() {
+    var fam = FONT_FAMILIES[currentFontFamily] || FONT_FAMILIES.bookman;
+    document.documentElement.style.setProperty('--doc-font-family', fam.css);
+    document.documentElement.style.setProperty('--doc-font-size', currentFontSize + 'pt');
 
-function setOffPageStyle(styleKey) {
-    if (styleKey !== 'none' && styleKey !== 'number' && styleKey !== 'letter') return;
-    currentOffPageStyle = styleKey;
-    var buttons = document.querySelectorAll('.offpage-btn');
-    for (var i = 0; i < buttons.length; i++) {
-        buttons[i].classList.toggle('active', buttons[i].getAttribute('data-offpage') === styleKey);
+    var sel = document.getElementById('selFontFamily');
+    if (sel) sel.value = currentFontFamily;
+
+    var fBtns = document.querySelectorAll('.font-btn');
+    for (var i = 0; i < fBtns.length; i++) {
+        fBtns[i].classList.toggle('active', parseInt(fBtns[i].getAttribute('data-font'), 10) === currentFontSize);
     }
-    updatePreview();
-}
-
-function getConnectorSymbolText(breakIndex) {
-    if (currentOffPageStyle === 'none') return '';
-    if (currentOffPageStyle === 'number') return String(breakIndex + 1);
-    var letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    return letters[breakIndex % letters.length];
 }
 
 function handleLogoUpload(event) {
@@ -272,334 +373,403 @@ function handleLogoUpload(event) {
     reader.readAsDataURL(file);
 }
 
-function printSOP() {
+function printDocument() {
     updatePreview();
     requestAnimationFrame(function () {
-        drawConnectors();
-        requestAnimationFrame(function () {
-            drawConnectors();
-            window.print();
-        });
+        window.print();
     });
 }
 
 // ==========================================================================
-// SIMPAN & UPLOAD DRAF SOP DALAM FORMAT CSV (100% KOMPATIBEL v4.0)
+// SINKRONISASI FORM SIDEBAR SESUAI MODE AKTIF
 // ==========================================================================
 
-function csvEscape(val) {
-    var s = String(val === undefined || val === null ? '' : val);
-    if (/[",\r\n]/.test(s)) {
-        return '"' + s.replace(/"/g, '""') + '"';
+function syncUIForCurrentMode() {
+    var panelSK = document.getElementById('panelSK');
+    var panelBook = document.getElementById('panelBook');
+
+    if (currentDocMode === 'sk') {
+        panelSK.style.display = 'block';
+        panelBook.style.display = 'none';
+        loadSKFormFromState();
+    } else {
+        panelSK.style.display = 'none';
+        panelBook.style.display = 'block';
+        loadBookFormFromState();
     }
-    return s;
 }
 
-function csvRow(cols) {
-    return cols.map(csvEscape).join(',');
+function assembleNomor(depan, urut, unit, tahun) {
+    var parts = [];
+    if ((depan || '').trim()) parts.push(depan.trim());
+    if ((urut || '').trim()) parts.push(urut.trim());
+    if ((unit || '').trim()) parts.push(unit.trim());
+    if ((tahun || '').trim()) parts.push(tahun.trim());
+    return parts.join('/');
 }
 
-function parseCSV(text) {
-    if (!text) return [];
-    if (text.charCodeAt(0) === 0xFEFF) {
-        text = text.slice(1);
-    }
-    var rows = [];
-    var row = [];
-    var cur = '';
-    var inQuotes = false;
+function loadSKFormFromState() {
+    document.getElementById('skJudul').value = skState.judul || '';
+    document.getElementById('skKodeDepan').value = skState.kodeDepan || '';
+    document.getElementById('skNoUrut').value = skState.noUrut || '';
+    document.getElementById('skKodeUnit').value = skState.kodeUnit || '';
+    document.getElementById('skTahun').value = skState.tahun || '';
+    document.getElementById('skNomorLengkap').value = skState.nomorLengkap || assembleNomor(skState.kodeDepan, skState.noUrut, skState.kodeUnit, skState.tahun);
+    document.getElementById('skTanggal').value = skState.tanggal || getTodayISO();
+    document.getElementById('skShowKop').checked = !!skState.showKop;
+    document.getElementById('skShowRahmat').checked = !!skState.showRahmat;
+    document.getElementById('skNomorColon').checked = !!skState.nomorColon;
 
-    for (var i = 0; i < text.length; i++) {
-        var ch = text[i];
-        var next = text[i + 1];
+    document.getElementById('radLampiranYa').checked = !!skState.showLampiran;
+    document.getElementById('radLampiranTidak').checked = !skState.showLampiran;
+    document.getElementById('skLampiranWrapper').style.display = skState.showLampiran ? 'block' : 'none';
 
-        if (inQuotes) {
-            if (ch === '"' && next === '"') {
-                cur += '"';
-                i++;
-            } else if (ch === '"') {
-                inQuotes = false;
-            } else {
-                cur += ch;
-            }
-        } else {
-            if (ch === '"') {
-                inQuotes = true;
-            } else if (ch === ',') {
-                row.push(cur);
-                cur = '';
-            } else if (ch === '\r' && next === '\n') {
-                row.push(cur);
-                rows.push(row);
-                row = [];
-                cur = '';
-                i++;
-            } else if (ch === '\n' || ch === '\r') {
-                row.push(cur);
-                rows.push(row);
-                row = [];
-                cur = '';
-            } else {
-                cur += ch;
-            }
-        }
-    }
+    document.getElementById('skLampiranJudul').value = skState.lampiran.judul || '';
+    document.getElementById('skLampiranIntro').value = skState.lampiran.intro || '';
+    document.getElementById('skLampiranCols').value = (skState.lampiran.cols || []).join(', ');
+    document.getElementById('skLampiranOutro').value = skState.lampiran.outro || '';
 
-    if (cur.length > 0 || row.length > 0) {
-        row.push(cur);
-        rows.push(row);
-    }
-    return rows;
+    renderSKAllLists();
+    renderSKLampiranRows();
 }
 
-function sanitizeFilename(name) {
-    return name
-        .replace(/[\\/:*?"<>|]+/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 120);
+function syncNomorSKFromParts() {
+    skState.kodeDepan = document.getElementById('skKodeDepan').value;
+    skState.noUrut = document.getElementById('skNoUrut').value;
+    skState.kodeUnit = document.getElementById('skKodeUnit').value;
+    skState.tahun = document.getElementById('skTahun').value;
+    skState.isManualNomor = false;
+    skState.nomorLengkap = assembleNomor(skState.kodeDepan, skState.noUrut, skState.kodeUnit, skState.tahun);
+    document.getElementById('skNomorLengkap').value = skState.nomorLengkap;
+    updatePreview();
 }
 
-function saveToCSV() {
-    var lines = [];
-    lines.push(csvRow(['TIPE', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12']));
-
-    var metaFields = [
-        ['appVersion', '4.3'],
-        ['paperMode', currentPaperMode],
-        ['fontSize', String(currentFontSize)],
-        ['offPageStyle', currentOffPageStyle],
-        ['cfgPemda', document.getElementById('cfgPemda').value],
-        ['cfgDinas', document.getElementById('cfgDinas').value],
-        ['cfgPuskesmas', document.getElementById('cfgPuskesmas').value],
-        ['cfgKaPuskesmas', document.getElementById('cfgKaPuskesmas').value],
-        ['cfgNipKa', document.getElementById('cfgNipKa').value],
-        ['inpJudul', document.getElementById('inpJudul').value],
-        ['inpKodeDepan', document.getElementById('inpKodeDepan').value],
-        ['inpNoSOP', document.getElementById('inpNoSOP').value],
-        ['inpKodeUnit', document.getElementById('inpKodeUnit').value],
-        ['inpTahun', document.getElementById('inpTahun').value],
-        ['inpNomorSOPLengkap', document.getElementById('inpNomorSOPLengkap').value],
-        ['isManualNomorSOP', isManualNomorSOP ? '1' : '0'],
-        ['inpTglBuat', document.getElementById('inpTglBuat').value],
-        ['inpTglRevisi', document.getElementById('inpTglRevisi').value],
-        ['inpTglEfektif', document.getElementById('inpTglEfektif').value],
-        ['inpPeringatan', document.getElementById('inpPeringatan').value],
-        ['inpKualifikasi', document.getElementById('inpKualifikasi').value],
-        ['inpPeralatan', document.getElementById('inpPeralatan').value],
-        ['InpPencatatan', document.getElementById('InpPencatatan').value],
-        ['showHistoris', showHistoris ? 'ya' : 'tidak']
-    ];
-
-    for (var m = 0; m < metaFields.length; m++) {
-        lines.push(csvRow(['META', metaFields[m][0], metaFields[m][1]]));
-    }
-
-    for (var d = 0; d < dasarHukumList.length; d++) {
-        lines.push(csvRow(['DASAR_HUKUM', dasarHukumList[d]]));
-    }
-
-    for (var k = 0; k < keterkaitanList.length; k++) {
-        lines.push(csvRow(['KETERKAITAN', keterkaitanList[k]]));
-    }
-
-    for (var p = 0; p < pelaksanaList.length; p++) {
-        lines.push(csvRow(['PELAKSANA', pelaksanaList[p]]));
-    }
-
-    for (var s = 0; s < stepsList.length; s++) {
-        var st = stepsList[s];
-        lines.push(csvRow([
-            'LANGKAH',
-            st.kegiatan || '',
-            st.pelaksana || '',
-            st.jenis || 'process',
-            st.kelengkapan || '',
-            st.waktu || '',
-            st.output || '',
-            st.keterangan || '',
-            st.nextTarget || '',
-            st.q1 || '',
-            st.target1 || '',
-            st.q2 || '',
-            st.target2 || ''
-        ]));
-    }
-
-    for (var h = 0; h < historisList.length; h++) {
-        var hi = historisList[h];
-        lines.push(csvRow(['HISTORIS', hi.yangDiubah || '', hi.isiPerubahan || '', hi.tglBerlaku || '']));
-    }
-
-    var csvContent = '\uFEFF' + lines.join('\r\n');
-    var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    var url = URL.createObjectURL(blob);
-
-    var judulRaw = (document.getElementById('inpJudul').value || '').trim();
-    var baseName = sanitizeFilename(judulRaw);
-    if (!baseName) {
-        baseName = getTodayFileStamp();
-    }
-
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = baseName + '.csv';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+function onManualNomorSKInput() {
+    skState.isManualNomor = true;
+    skState.nomorLengkap = document.getElementById('skNomorLengkap').value;
+    updatePreview();
 }
 
-function uploadFromCSV(event) {
-    var file = event.target.files && event.target.files[0];
-    if (!file) return;
+function resetNomorSKAuto() {
+    if (!skState.tahun.trim()) skState.tahun = getDefaultYear();
+    document.getElementById('skTahun').value = skState.tahun;
+    syncNomorSKFromParts();
+}
 
-    var reader = new FileReader();
-    reader.onload = function (e) {
-        try {
-            var rows = parseCSV(e.target.result);
-            if (!rows || rows.length < 2) {
-                alert('Berkas CSV kosong atau format tidak dikenali.');
-                return;
-            }
+function loadBookFormFromState() {
+    var b = getActiveBook();
+    var isPanduan = (currentDocMode === 'panduan');
+    var kindLabel = isPanduan ? 'Panduan' : 'Pedoman';
 
-            var metaMap = {};
-            var newDasar = [];
-            var newKet = [];
-            var newPel = [];
-            var newSteps = [];
-            var newHistoris = [];
-            var foundValidRecord = false;
+    document.getElementById('panelBookHeader').innerHTML =
+        '<i class="fa-solid ' + (isPanduan ? 'fa-book-open' : 'fa-book') + '"></i> Konten ' + kindLabel + ' Akreditasi';
+    document.getElementById('lblBookJudul').textContent = 'Judul ' + kindLabel;
+    document.getElementById('lblBookNomor').textContent = 'Pengaturan Nomor ' + kindLabel + ' (Default: 400.7/{no}/430.9.3.15/2026)';
 
-            for (var r = 0; r < rows.length; r++) {
-                var cols = rows[r];
-                var tipe = (cols[0] || '').trim().toUpperCase();
-                if (tipe === 'META' && cols[1]) {
-                    metaMap[cols[1].trim()] = cols[2] !== undefined ? cols[2] : '';
-                    foundValidRecord = true;
-                } else if (tipe === 'DASAR_HUKUM' && cols[1] !== undefined) {
-                    newDasar.push(cols[1]);
-                    foundValidRecord = true;
-                } else if (tipe === 'KETERKAITAN' && cols[1] !== undefined) {
-                    newKet.push(cols[1]);
-                    foundValidRecord = true;
-                } else if (tipe === 'PELAKSANA' && cols[1] !== undefined) {
-                    newPel.push(cols[1]);
-                    foundValidRecord = true;
-                } else if (tipe === 'LANGKAH') {
-                    newSteps.push({
-                        kegiatan: cols[1] || '',
-                        pelaksana: cols[2] || '',
-                        jenis: cols[3] || 'process',
-                        kelengkapan: cols[4] || '',
-                        waktu: cols[5] || '',
-                        output: cols[6] || '',
-                        keterangan: cols[7] || '',
-                        nextTarget: cols[8] || '',
-                        q1: cols[9] || '',
-                        target1: cols[10] || '',
-                        q2: cols[11] || '',
-                        target2: cols[12] || ''
-                    });
-                    foundValidRecord = true;
-                } else if (tipe === 'HISTORIS') {
-                    newHistoris.push({
-                        yangDiubah: cols[1] || '',
-                        isiPerubahan: cols[2] || '',
-                        tglBerlaku: cols[3] || ''
-                    });
-                    foundValidRecord = true;
-                }
-            }
+    var presetHtml = '';
+    if (!isPanduan) {
+        presetHtml =
+            '<button type="button" class="btn btn-sm btn-outline" style="width:auto;" onclick="applyBookPreset(\'pedoman-pelayanan\')"><i class="fa-solid fa-wand-magic-sparkles"></i> Preset Pedoman Pelayanan/ILP (9 BAB)</button>' +
+            '<button type="button" class="btn btn-sm btn-outline" style="width:auto;" onclick="applyBookPreset(\'pedoman-organisasi\')"><i class="fa-solid fa-sitemap"></i> Preset Pedoman Pengorganisasian (11 BAB)</button>';
+    } else {
+        presetHtml =
+            '<button type="button" class="btn btn-sm btn-outline" style="width:auto;" onclick="applyBookPreset(\'panduan-standar\')"><i class="fa-solid fa-wand-magic-sparkles"></i> Muat Preset Panduan Standar Akreditasi (4 BAB)</button>';
+    }
+    document.getElementById('bookPresetBar').innerHTML = presetHtml;
 
-            if (!foundValidRecord) {
-                alert('Berkas CSV bukan merupakan format ekspor SOP AP Builder Pro.');
-                return;
-            }
+    document.getElementById('bookJudul').value = b.judul || '';
+    document.getElementById('bookSubjudul').value = b.subjudul || '';
+    document.getElementById('bookKodeDepan').value = b.kodeDepan || '';
+    document.getElementById('bookNoUrut').value = b.noUrut || '';
+    document.getElementById('bookKodeUnit').value = b.kodeUnit || '';
+    document.getElementById('bookTahun').value = b.tahun || '';
+    document.getElementById('bookNomorLengkap').value = b.nomorLengkap || assembleNomor(b.kodeDepan, b.noUrut, b.kodeUnit, b.tahun);
+    document.getElementById('bookPenyusun').value = b.penyusun || '';
+    document.getElementById('bookTahunCover').value = b.tahunCover || getDefaultYear();
+    document.getElementById('bookTanggal').value = b.tanggal || getTodayISO();
 
-            var directIds = [
-                'cfgPemda', 'cfgDinas', 'cfgPuskesmas', 'cfgKaPuskesmas', 'cfgNipKa',
-                'inpJudul', 'inpKodeDepan', 'inpNoSOP', 'inpKodeUnit', 'inpTahun',
-                'inpNomorSOPLengkap', 'inpTglBuat', 'inpTglRevisi', 'inpTglEfektif',
-                'inpPeringatan', 'inpKualifikasi', 'inpPeralatan', 'InpPencatatan'
-            ];
+    document.getElementById('bookShowPengesahan').checked = !!b.showPengesahan;
+    document.getElementById('bookShowKataPengantar').checked = !!b.showKataPengantar;
+    document.getElementById('bookShowDaftarIsi').checked = !!b.showDaftarIsi;
+    document.getElementById('bookBabNewPage').checked = !!b.babNewPage;
+    document.getElementById('bookShowRunningHeader').checked = !!b.showRunningHeader;
 
-            for (var i = 0; i < directIds.length; i++) {
-                var id = directIds[i];
-                if (metaMap[id] !== undefined) {
-                    var el = document.getElementById(id);
-                    if (el) el.value = metaMap[id];
-                }
-            }
+    document.getElementById('bookJabatanPenyusun').value = b.jabatanPenyusun || '';
+    document.getElementById('bookNamaPenyusun').value = b.namaPenyusun || '';
+    document.getElementById('bookNipPenyusun').value = b.nipPenyusun || '';
+    document.getElementById('bookKataPengantar').value = b.kataPengantar || '';
 
-            isManualNomorSOP = (metaMap.isManualNomorSOP === '1');
-            if (metaMap.inpNomorSOPLengkap === undefined) {
-                syncNomorSOPFromParts(true);
-            }
+    toggleBookExtraSections();
+    renderBookChaptersBuilder();
+}
 
-            if (metaMap.paperMode && PAPER_MODES[metaMap.paperMode]) {
-                currentPaperMode = metaMap.paperMode;
-                applyPaperModeStyles(currentPaperMode);
-                var pBtns = document.querySelectorAll('.paper-btn');
-                for (var pb = 0; pb < pBtns.length; pb++) {
-                    pBtns[pb].classList.toggle('active', pBtns[pb].getAttribute('data-mode') === currentPaperMode);
-                }
-            }
+function toggleBookExtraSections() {
+    var b = getActiveBook();
+    document.getElementById('bookPengesahanWrap').style.display = b.showPengesahan ? 'block' : 'none';
+    document.getElementById('bookKataPengantarWrap').style.display = b.showKataPengantar ? 'block' : 'none';
+}
 
-            if (metaMap.fontSize && FONT_PRESETS[parseInt(metaMap.fontSize, 10)]) {
-                currentFontSize = parseInt(metaMap.fontSize, 10);
-                applyFontPreset(currentFontSize);
-                var fBtns = document.querySelectorAll('.font-btn');
-                for (var fb = 0; fb < fBtns.length; fb++) {
-                    fBtns[fb].classList.toggle('active', parseInt(fBtns[fb].getAttribute('data-font'), 10) === currentFontSize);
-                }
-            }
+function syncNomorBookFromParts() {
+    var b = getActiveBook();
+    b.kodeDepan = document.getElementById('bookKodeDepan').value;
+    b.noUrut = document.getElementById('bookNoUrut').value;
+    b.kodeUnit = document.getElementById('bookKodeUnit').value;
+    b.tahun = document.getElementById('bookTahun').value;
+    b.isManualNomor = false;
+    b.nomorLengkap = assembleNomor(b.kodeDepan, b.noUrut, b.kodeUnit, b.tahun);
+    document.getElementById('bookNomorLengkap').value = b.nomorLengkap;
+    updatePreview();
+}
 
-            if (metaMap.offPageStyle && (metaMap.offPageStyle === 'none' || metaMap.offPageStyle === 'number' || metaMap.offPageStyle === 'letter')) {
-                currentOffPageStyle = metaMap.offPageStyle;
-                var oBtns = document.querySelectorAll('.offpage-btn');
-                for (var ob = 0; ob < oBtns.length; ob++) {
-                    oBtns[ob].classList.toggle('active', oBtns[ob].getAttribute('data-offpage') === currentOffPageStyle);
-                }
-            }
+function onManualNomorBookInput() {
+    var b = getActiveBook();
+    b.isManualNomor = true;
+    b.nomorLengkap = document.getElementById('bookNomorLengkap').value;
+    updatePreview();
+}
 
-            dasarHukumList = newDasar;
-            keterkaitanList = newKet;
-            pelaksanaList = newPel.length ? newPel : ['Pelaksana'];
-            stepsList = newSteps;
+function resetNomorBookAuto() {
+    var b = getActiveBook();
+    if (!b.tahun.trim()) b.tahun = getDefaultYear();
+    document.getElementById('bookTahun').value = b.tahun;
+    syncNomorBookFromParts();
+}
 
-            showHistoris = (metaMap.showHistoris === 'ya');
-            historisList = newHistoris.length ? newHistoris : [{ yangDiubah: '', isiPerubahan: '', tglBerlaku: '' }];
-
-            var radYa = document.getElementById('radHistorisYa');
-            var radTidak = document.getElementById('radHistorisTidak');
-            if (radYa && radTidak) {
-                radYa.checked = showHistoris;
-                radTidak.checked = !showHistoris;
-            }
-            var histWrap = document.getElementById('historisBuilderWrapper');
-            if (histWrap) {
-                histWrap.style.display = showHistoris ? 'block' : 'none';
-            }
-
-            renderTags();
-            renderStepsBuilder();
-            renderHistorisBuilder();
-            updatePreview();
-
-            requestAnimationFrame(function () {
-                updatePreview();
-            });
-        } catch (err) {
-            alert('Gagal membaca berkas CSV: ' + err.message);
-        }
-    };
-    reader.readAsText(file, 'UTF-8');
-    event.target.value = '';
+function applyBookPreset(presetName) {
+    if (!confirm('Muat ulang struktur BAB dari preset? Isi BAB saat ini akan diganti.')) return;
+    var b = getActiveBook();
+    if (presetName === 'pedoman-pelayanan') {
+        b.chapters = createPedomanPelayananChapters();
+    } else if (presetName === 'pedoman-organisasi') {
+        b.chapters = createPedomanPengorganisasianChapters();
+    } else if (presetName === 'panduan-standar') {
+        b.chapters = createPanduanDefaultChapters();
+    }
+    renderBookChaptersBuilder();
+    updatePreview();
 }
 
 // ==========================================================================
-// UTILITAS TEKS & TANGGAL
+// BUILDER DINAMIS SK (MENIMBANG, MENGINGAT, MEMPERHATIKAN, DIKTUM, LAMPIRAN)
+// ==========================================================================
+
+function getAlphaLabel(idx) {
+    var letters = 'abcdefghijklmnopqrstuvwxyz';
+    return idx < 26 ? letters[idx] : ('a' + letters[idx % 26]);
+}
+
+function getDiktumLabel(idx) {
+    return DIKTUM_LABELS[idx] || ('KE-' + (idx + 1));
+}
+
+function renderSKAllLists() {
+    renderSKSimpleList('menimbang', 'skMenimbangContainer', function (i) { return 'Huruf ' + getAlphaLabel(i) + '.'; }, 'bahwa ...;');
+    renderSKSimpleList('mengingat', 'skMengingatContainer', function (i) { return 'Butir ' + (i + 1) + '.'; }, 'Undang-Undang / Peraturan ...;');
+    renderSKSimpleList('memperhatikan', 'skMemperhatikanContainer', function (i) { return 'Butir ' + (i + 1) + '.'; }, 'Surat Edaran / Berita Acara ...;');
+    renderSKSimpleList('diktum', 'skDiktumContainer', function (i) { return getDiktumLabel(i); }, 'Isi ketetapan diktum...');
+    renderSKSimpleList('tembusan', 'skTembusanContainer', function (i) { return 'Tembusan ' + (i + 1); }, 'Nama instansi / pejabat tembusan...');
+}
+
+function renderSKSimpleList(field, containerId, labelFn, placeholder) {
+    var el = document.getElementById(containerId);
+    if (!el) return;
+    var arr = skState[field] || [];
+    if (arr.length === 0) {
+        el.innerHTML = '<div class="help-text" style="font-style:italic; margin-bottom:6px;">Belum ada item (tidak ditampilkan pada dokumen jika kosong).</div>';
+        return;
+    }
+    var html = '';
+    for (var i = 0; i < arr.length; i++) {
+        html += '<div class="builder-item">';
+        html += '<div class="builder-item-header">';
+        html += '<span>' + escapeHtml(labelFn(i)) + '</span>';
+        html += '<div class="builder-actions">';
+        if (i > 0) html += '<button type="button" class="btn btn-sm btn-ghost" onclick="moveSKListItem(\'' + field + '\',' + i + ',-1)"><i class="fa-solid fa-arrow-up"></i></button>';
+        if (i < arr.length - 1) html += '<button type="button" class="btn btn-sm btn-ghost" onclick="moveSKListItem(\'' + field + '\',' + i + ',1)"><i class="fa-solid fa-arrow-down"></i></button>';
+        html += '<button type="button" class="btn btn-sm btn-danger" onclick="removeSKListItem(\'' + field + '\',' + i + ')"><i class="fa-solid fa-trash"></i></button>';
+        html += '</div></div>';
+        html += '<textarea rows="2" placeholder="' + escapeHtml(placeholder) + '" oninput="skState[\'' + field + '\'][' + i + ']=this.value; updatePreview()">' + escapeHtml(arr[i]) + '</textarea>';
+        html += '</div>';
+    }
+    el.innerHTML = html;
+}
+
+function addSKListItem(field) {
+    var defVal = '';
+    if (field === 'menimbang') defVal = 'bahwa ...;';
+    skState[field].push(defVal);
+    renderSKAllLists();
+    updatePreview();
+}
+
+function removeSKListItem(field, idx) {
+    skState[field].splice(idx, 1);
+    renderSKAllLists();
+    updatePreview();
+}
+
+function moveSKListItem(field, idx, delta) {
+    var target = idx + delta;
+    var arr = skState[field];
+    if (target < 0 || target >= arr.length) return;
+    var tmp = arr[idx];
+    arr[idx] = arr[target];
+    arr[target] = tmp;
+    renderSKAllLists();
+    updatePreview();
+}
+
+function toggleSKLampiran(isYes) {
+    skState.showLampiran = !!isYes;
+    document.getElementById('skLampiranWrapper').style.display = skState.showLampiran ? 'block' : 'none';
+    updatePreview();
+}
+
+function updateSKLampiranCols(rawVal) {
+    var cols = rawVal.split(',').map(function (c) { return c.trim(); }).filter(function (c) { return c !== ''; });
+    skState.lampiran.cols = cols;
+    for (var r = 0; r < skState.lampiran.rows.length; r++) {
+        while (skState.lampiran.rows[r].length < cols.length) skState.lampiran.rows[r].push('');
+    }
+    renderSKLampiranRows();
+    updatePreview();
+}
+
+function addSKLampiranRow() {
+    var colCount = Math.max(1, skState.lampiran.cols.length);
+    var newRow = [];
+    for (var c = 0; c < colCount; c++) {
+        newRow.push(c === 0 ? String(skState.lampiran.rows.length + 1) : '');
+    }
+    skState.lampiran.rows.push(newRow);
+    renderSKLampiranRows();
+    updatePreview();
+}
+
+function removeSKLampiranRow(idx) {
+    skState.lampiran.rows.splice(idx, 1);
+    renderSKLampiranRows();
+    updatePreview();
+}
+
+function renderSKLampiranRows() {
+    var el = document.getElementById('skLampiranRowsContainer');
+    if (!el) return;
+    var cols = skState.lampiran.cols || [];
+    if (cols.length === 0) {
+        el.innerHTML = '<div class="help-text" style="font-style:italic;">Kolom tabel kosong — tabel lampiran tidak ditampilkan.</div>';
+        return;
+    }
+    var html = '';
+    for (var r = 0; r < skState.lampiran.rows.length; r++) {
+        var row = skState.lampiran.rows[r];
+        html += '<div class="builder-item">';
+        html += '<div class="builder-item-header"><span>Baris Tabel #' + (r + 1) + '</span>' +
+            '<button type="button" class="btn btn-sm btn-danger" onclick="removeSKLampiranRow(' + r + ')"><i class="fa-solid fa-trash"></i></button></div>';
+        for (var c = 0; c < cols.length; c++) {
+            var val = row[c] !== undefined ? row[c] : '';
+            html += '<div class="form-group" style="margin-bottom:5px;"><label>' + escapeHtml(cols[c]) + '</label>' +
+                '<input type="text" value="' + escapeHtml(val) + '" oninput="skState.lampiran.rows[' + r + '][' + c + ']=this.value; updatePreview()"></div>';
+        }
+        html += '</div>';
+    }
+    el.innerHTML = html;
+}
+
+// ==========================================================================
+// BUILDER DINAMIS BAB & SUB-BAB (PEDOMAN & PANDUAN)
+// ==========================================================================
+
+function getRoman(idx) {
+    return ROMAN_NUMERALS[idx] || String(idx + 1);
+}
+
+function renderBookChaptersBuilder() {
+    var el = document.getElementById('bookChaptersContainer');
+    if (!el) return;
+    var chapters = getActiveBook().chapters || [];
+    var html = '';
+
+    for (var i = 0; i < chapters.length; i++) {
+        var ch = chapters[i];
+        html += '<div class="builder-item">';
+        html += '<div class="builder-item-header">';
+        html += '<span>BAB ' + getRoman(i) + '</span>';
+        html += '<div class="builder-actions">';
+        if (i > 0) html += '<button type="button" class="btn btn-sm btn-ghost" onclick="moveBookChapter(' + i + ',-1)"><i class="fa-solid fa-arrow-up"></i></button>';
+        if (i < chapters.length - 1) html += '<button type="button" class="btn btn-sm btn-ghost" onclick="moveBookChapter(' + i + ',1)"><i class="fa-solid fa-arrow-down"></i></button>';
+        html += '<button type="button" class="btn btn-sm btn-danger" onclick="removeBookChapter(' + i + ')"><i class="fa-solid fa-trash"></i></button>';
+        html += '</div></div>';
+
+        html += '<div class="form-group" style="margin-bottom:6px;"><label>Judul BAB</label>' +
+            '<input type="text" value="' + escapeHtml(ch.judul || '') + '" oninput="getActiveBook().chapters[' + i + '].judul=this.value; updatePreview()"></div>';
+
+        html += '<div class="form-group" style="margin-bottom:6px;"><label>Isi / Narasi BAB (Langsung di bawah judul BAB)</label>' +
+            '<textarea rows="3" placeholder="Tulis paragraf, daftar (1. / - ), atau tabel (| col1 | col2 |)..." oninput="getActiveBook().chapters[' + i + '].intro=this.value; updatePreview()">' + escapeHtml(ch.intro || '') + '</textarea></div>';
+
+        var subs = ch.subs || [];
+        for (var s = 0; s < subs.length; s++) {
+            var sub = subs[s];
+            var subLetter = String.fromCharCode(65 + (s % 26));
+            html += '<div class="subchapter-box">';
+            html += '<div class="builder-item-header" style="margin-bottom:5px;">' +
+                '<span style="color:#1d4ed8;">Sub-BAB ' + subLetter + '.</span>' +
+                '<button type="button" class="btn btn-sm btn-danger" onclick="removeBookSub(' + i + ',' + s + ')"><i class="fa-solid fa-xmark"></i></button></div>';
+            html += '<div class="form-group" style="margin-bottom:5px;"><label>Judul Sub-BAB</label>' +
+                '<input type="text" value="' + escapeHtml(sub.judul || '') + '" oninput="getActiveBook().chapters[' + i + '].subs[' + s + '].judul=this.value; updatePreview()"></div>';
+            html += '<div class="form-group" style="margin-bottom:0;"><label>Isi Sub-BAB</label>' +
+                '<textarea rows="3" oninput="getActiveBook().chapters[' + i + '].subs[' + s + '].isi=this.value; updatePreview()">' + escapeHtml(sub.isi || '') + '</textarea></div>';
+            html += '</div>';
+        }
+
+        html += '<button type="button" class="btn btn-sm btn-ghost" style="width:100%; margin-top:7px;" onclick="addBookSub(' + i + ')">' +
+            '<i class="fa-solid fa-plus"></i> Tambah Sub-BAB pada BAB ' + getRoman(i) + '</button>';
+        html += '</div>';
+    }
+
+    el.innerHTML = html;
+}
+
+function addBookChapter() {
+    getActiveBook().chapters.push({ judul: 'BAB BARU', intro: '', subs: [] });
+    renderBookChaptersBuilder();
+    updatePreview();
+}
+
+function removeBookChapter(idx) {
+    if (!confirm('Hapus BAB ' + getRoman(idx) + ' beserta seluruh sub-babnya?')) return;
+    getActiveBook().chapters.splice(idx, 1);
+    renderBookChaptersBuilder();
+    updatePreview();
+}
+
+function moveBookChapter(idx, delta) {
+    var arr = getActiveBook().chapters;
+    var target = idx + delta;
+    if (target < 0 || target >= arr.length) return;
+    var tmp = arr[idx];
+    arr[idx] = arr[target];
+    arr[target] = tmp;
+    renderBookChaptersBuilder();
+    updatePreview();
+}
+
+function addBookSub(chIdx) {
+    var ch = getActiveBook().chapters[chIdx];
+    if (!ch.subs) ch.subs = [];
+    ch.subs.push({ judul: 'Sub-BAB Baru', isi: '' });
+    renderBookChaptersBuilder();
+    updatePreview();
+}
+
+function removeBookSub(chIdx, subIdx) {
+    getActiveBook().chapters[chIdx].subs.splice(subIdx, 1);
+    renderBookChaptersBuilder();
+    updatePreview();
+}
+
+// ==========================================================================
+// UTILITAS UMUM, TEKS TERFORMAT, & IDENTITAS
 // ==========================================================================
 
 function escapeHtml(str) {
@@ -621,1422 +791,963 @@ function formatTanggalIndo(dateStr) {
     var mIdx = parseInt(parts[1], 10) - 1;
     var dNum = parseInt(parts[2], 10);
     if (isNaN(mIdx) || mIdx < 0 || mIdx > 11 || isNaN(dNum)) return escapeHtml(dateStr);
-    return (dNum < 10 ? '0' + dNum : dNum) + ' ' + bulan[mIdx] + ' ' + parts[0];
+    return dNum + ' ' + bulan[mIdx] + ' ' + parts[0];
 }
 
-// ==========================================================================
-// MANAJEMEN TAG (DASAR HUKUM, KETERKAITAN, PELAKSANA)
-// ==========================================================================
-
-function renderTags() {
-    var elDasar = document.getElementById('listDasarHukum');
-    var elKet = document.getElementById('listKeterkaitan');
-    var elPel = document.getElementById('listPelaksana');
-
-    elDasar.innerHTML = dasarHukumList.map(function (item, idx) {
-        return '<span class="tag-badge">' + escapeHtml(item) +
-            ' <i class="fa-solid fa-xmark" title="Hapus" onclick="removeDasar(' + idx + ')"></i></span>';
-    }).join('');
-
-    elKet.innerHTML = keterkaitanList.map(function (item, idx) {
-        return '<span class="tag-badge">' + escapeHtml(item) +
-            ' <i class="fa-solid fa-xmark" title="Hapus" onclick="removeKeterkaitan(' + idx + ')"></i></span>';
-    }).join('');
-
-    elPel.innerHTML = pelaksanaList.map(function (item, idx) {
-        return '<span class="tag-badge">' + escapeHtml(item) +
-            ' <i class="fa-solid fa-xmark" title="Hapus" onclick="removePelaksana(' + idx + ')"></i></span>';
-    }).join('');
-}
-
-function addDasarHukum() {
-    var inputEl = document.getElementById('inpDasarHukum');
-    var val = inputEl.value.trim();
-    if (val !== '') {
-        dasarHukumList.push(val);
-        inputEl.value = '';
-        renderTags();
-        updatePreview();
-    }
-}
-
-function removeDasar(i) {
-    dasarHukumList.splice(i, 1);
-    renderTags();
-    updatePreview();
-}
-
-function addKeterkaitan() {
-    var inputEl = document.getElementById('inpKeterkaitan');
-    var val = inputEl.value.trim();
-    if (val !== '') {
-        keterkaitanList.push(val);
-        inputEl.value = '';
-        renderTags();
-        updatePreview();
-    }
-}
-
-function removeKeterkaitan(i) {
-    keterkaitanList.splice(i, 1);
-    renderTags();
-    updatePreview();
-}
-
-function addPelaksana() {
-    var inputEl = document.getElementById('inpNamaPelaksana');
-    var val = inputEl.value.trim();
-    if (val !== '' && pelaksanaList.indexOf(val) === -1) {
-        pelaksanaList.push(val);
-        inputEl.value = '';
-        renderTags();
-        renderStepsBuilder();
-        updatePreview();
-    }
-}
-
-function removePelaksana(i) {
-    if (pelaksanaList.length <= 1) {
-        alert('Minimal harus ada 1 pelaksana pada tabel SOP.');
-        return;
-    }
-    var removedName = pelaksanaList[i];
-    pelaksanaList.splice(i, 1);
-    for (var s = 0; s < stepsList.length; s++) {
-        if (stepsList[s].pelaksana === removedName) {
-            stepsList[s].pelaksana = pelaksanaList[0];
-        }
-    }
-    renderTags();
-    renderStepsBuilder();
-    updatePreview();
-}
-
-// ==========================================================================
-// MANAJEMEN LEMBAR HISTORIS PERUBAHAN (RADIO YA / TIDAK)
-// ==========================================================================
-
-function toggleHistoris(isYes) {
-    showHistoris = !!isYes;
-    var wrap = document.getElementById('historisBuilderWrapper');
-    if (wrap) {
-        wrap.style.display = showHistoris ? 'block' : 'none';
-    }
-    if (showHistoris && historisList.length === 0) {
-        historisList.push({ yangDiubah: '', isiPerubahan: '', tglBerlaku: '' });
-    }
-    renderHistorisBuilder();
-    updatePreview();
-}
-
-function addHistorisRow() {
-    historisList.push({ yangDiubah: '', isiPerubahan: '', tglBerlaku: '' });
-    renderHistorisBuilder();
-    updatePreview();
-}
-
-function removeHistorisRow(idx) {
-    if (historisList.length <= 1) {
-        historisList[0] = { yangDiubah: '', isiPerubahan: '', tglBerlaku: '' };
-    } else {
-        historisList.splice(idx, 1);
-    }
-    renderHistorisBuilder();
-    updatePreview();
-}
-
-function renderHistorisBuilder() {
-    var el = document.getElementById('historisBuilderContainer');
-    if (!el) return;
-
-    var html = '';
-    for (var i = 0; i < historisList.length; i++) {
-        var h = historisList[i];
-        html += '<div class="step-builder-item">';
-        html += '<div class="step-builder-header">';
-        html += '<span>Baris Historis #' + (i + 1) + '</span>';
-        html += '<button type="button" class="btn btn-sm btn-danger" title="Hapus baris" onclick="removeHistorisRow(' + i + ')"><i class="fa-solid fa-trash"></i></button>';
-        html += '</div>';
-        html += '<div class="form-group" style="margin-bottom:6px;"><label>Yang Diubah</label>' +
-            '<input type="text" value="' + escapeHtml(h.yangDiubah || '') + '" placeholder="Bagian / poin SOP yang diubah" oninput="historisList[' + i + '].yangDiubah=this.value; updatePreview()"></div>';
-        html += '<div class="form-group" style="margin-bottom:6px;"><label>Isi Perubahan</label>' +
-            '<textarea rows="2" placeholder="Uraian isi perubahan..." oninput="historisList[' + i + '].isiPerubahan=this.value; updatePreview()">' + escapeHtml(h.isiPerubahan || '') + '</textarea></div>';
-        html += '<div class="form-group" style="margin-bottom:2px;"><label>Tanggal Mulai Diberlakukan</label>' +
-            '<input type="date" value="' + escapeHtml(h.tglBerlaku || '') + '" oninput="historisList[' + i + '].tglBerlaku=this.value; updatePreview()"></div>';
-        html += '</div>';
-    }
-    el.innerHTML = html;
-}
-
-// ==========================================================================
-// MANAJEMEN LANGKAH-LANGKAH SOP
-// ==========================================================================
-
-function setStepNextTarget(idx, val) {
-    var trimmed = String(val || '').trim();
-    var autoNext = (idx + 1 < stepsList.length) ? String(idx + 2) : '';
-    stepsList[idx].nextTarget = (trimmed === '' || trimmed === autoNext) ? '' : trimmed;
-    updatePreview();
-}
-
-function addStepRow() {
-    var defaultJenis = (stepsList.length === 0) ? 'start' : 'process';
-    stepsList.push({
-        kegiatan: "Uraian kegiatan baru...",
-        pelaksana: pelaksanaList[0] || "Petugas",
-        jenis: defaultJenis,
-        waktu: "5 Menit",
-        kelengkapan: "Dokumen",
-        output: "Hasil",
-        keterangan: "",
-        nextTarget: "",
-        q1: "",
-        target1: "",
-        q2: "",
-        target2: ""
-    });
-    renderStepsBuilder();
-    updatePreview();
-}
-
-function removeStep(i) {
-    stepsList.splice(i, 1);
-    renderStepsBuilder();
-    updatePreview();
-}
-
-function moveStep(i, delta) {
-    var target = i + delta;
-    if (target < 0 || target >= stepsList.length) return;
-    var temp = stepsList[i];
-    stepsList[i] = stepsList[target];
-    stepsList[target] = temp;
-    renderStepsBuilder();
-    updatePreview();
-}
-
-function clearSteps() {
-    if (confirm("Apakah Anda yakin ingin menghapus semua langkah SOP?")) {
-        stepsList = [];
-        renderStepsBuilder();
-        updatePreview();
-    }
-}
-
-function renderStepsBuilder() {
-    var html = '';
-    for (var i = 0; i < stepsList.length; i++) {
-        var s = stepsList[i];
-        var options = '';
-        for (var p = 0; p < pelaksanaList.length; p++) {
-            var selected = (s.pelaksana === pelaksanaList[p]) ? 'selected' : '';
-            options += '<option value="' + escapeHtml(pelaksanaList[p]) + '" ' + selected + '>' + escapeHtml(pelaksanaList[p]) + '</option>';
-        }
-
-        html += '<div class="step-builder-item">';
-        html += '<div class="step-builder-header">';
-        html += '<span>Langkah #' + (i + 1) + '</span>';
-        html += '<div class="step-actions">';
-        if (i > 0) {
-            html += '<button type="button" class="btn btn-sm btn-ghost" title="Pindah ke atas" onclick="moveStep(' + i + ', -1)"><i class="fa-solid fa-arrow-up"></i></button>';
-        }
-        if (i < stepsList.length - 1) {
-            html += '<button type="button" class="btn btn-sm btn-ghost" title="Pindah ke bawah" onclick="moveStep(' + i + ', 1)"><i class="fa-solid fa-arrow-down"></i></button>';
-        }
-        html += '<button type="button" class="btn btn-sm btn-danger" title="Hapus langkah" onclick="removeStep(' + i + ')"><i class="fa-solid fa-trash"></i></button>';
-        html += '</div></div>';
-
-        html += '<div class="form-group" style="margin-bottom:6px;"><label>Uraian Kegiatan</label>' +
-            '<textarea rows="2" oninput="stepsList[' + i + '].kegiatan=this.value; updatePreview()">' + escapeHtml(s.kegiatan) + '</textarea></div>';
-
-        html += '<div class="form-row" style="margin-bottom:6px;">';
-        html += '<div><label>Pelaksana</label><select onchange="stepsList[' + i + '].pelaksana=this.value; updatePreview()">' + options + '</select></div>';
-
-        html += '<div><label>Simbol</label><select onchange="stepsList[' + i + '].jenis=this.value; renderStepsBuilder(); updatePreview()">';
-        html += '<option value="start" ' + (s.jenis === 'start' ? 'selected' : '') + '>Terminator - Mulai (Kapsul)</option>';
-        html += '<option value="process" ' + (s.jenis === 'process' ? 'selected' : '') + '>Proses (Kotak)</option>';
-        html += '<option value="decision" ' + (s.jenis === 'decision' ? 'selected' : '') + '>Keputusan (Belah Ketupat)</option>';
-        html += '<option value="end" ' + (s.jenis === 'end' ? 'selected' : '') + '>Terminator - Selesai / Berhenti (Kapsul)</option>';
-        html += '</select></div>';
-        html += '</div>';
-
-        html += '<div class="form-row-3" style="margin-bottom:6px;">';
-        html += '<div><label>Kelengkapan</label><input type="text" value="' + escapeHtml(s.kelengkapan || '') + '" oninput="stepsList[' + i + '].kelengkapan=this.value; updatePreview()"></div>';
-        html += '<div><label>Waktu</label><input type="text" value="' + escapeHtml(s.waktu || '') + '" oninput="stepsList[' + i + '].waktu=this.value; updatePreview()"></div>';
-        html += '<div><label>Output</label><input type="text" value="' + escapeHtml(s.output || '') + '" oninput="stepsList[' + i + '].output=this.value; updatePreview()"></div>';
-        html += '</div>';
-
-        html += '<div class="form-group" style="margin-bottom:4px;"><label>Keterangan</label>' +
-            '<textarea rows="2" placeholder="Isi keterangan (opsional)..." oninput="stepsList[' + i + '].keterangan=this.value; updatePreview()">' + escapeHtml(s.keterangan || '') + '</textarea></div>';
-
-        if (s.jenis === 'process') {
-            var autoNext = (i + 1 < stepsList.length) ? String(i + 2) : '';
-            var displayNext = (s.nextTarget !== undefined && String(s.nextTarget).trim() !== '') ? String(s.nextTarget).trim() : autoNext;
-            html += '<div class="next-step-box">';
-            html += '<div class="form-group" style="margin-bottom:0;">';
-            html += '<label style="color:#166534;">Langkah Berikutnya (Default: Langkah ' + (autoNext || 'Akhir') + ')</label>';
-            html += '<input type="number" min="1" max="' + Math.max(1, stepsList.length) + '" value="' + escapeHtml(displayNext) + '" placeholder="Langkah berikutnya..." oninput="setStepNextTarget(' + i + ', this.value)">';
-            html += '</div></div>';
-        }
-
-        if (s.jenis === 'decision') {
-            html += '<div class="decision-box">';
-            html += '<div style="font-size:0.72rem; font-weight:700; color:#1d4ed8; margin-bottom:5px;">Pengaturan Arah Panah Keputusan</div>';
-            html += '<div class="form-row" style="margin-bottom:6px;">';
-            html += '<div><label>Label Panah 1 (Pangkal)</label><input type="text" value="' + escapeHtml(s.q1 || '') + '" oninput="stepsList[' + i + '].q1=this.value; updatePreview()" placeholder="Default: Ya"></div>';
-            html += '<div><label>Target No. Langkah 1</label><input type="number" min="1" max="' + stepsList.length + '" value="' + escapeHtml(s.target1 || '') + '" oninput="stepsList[' + i + '].target1=this.value; updatePreview()" placeholder="Default: ' + (i + 2) + '"></div>';
-            html += '</div>';
-            html += '<div class="form-row">';
-            html += '<div><label>Label Panah 2 (Ujung)</label><input type="text" value="' + escapeHtml(s.q2 || '') + '" oninput="stepsList[' + i + '].q2=this.value; updatePreview()" placeholder="Default: Tidak"></div>';
-            html += '<div><label>Target No. Langkah 2</label><input type="number" min="1" max="' + stepsList.length + '" value="' + escapeHtml(s.target2 || '') + '" oninput="stepsList[' + i + '].target2=this.value; updatePreview()" placeholder="Default: ' + Math.max(1, i) + '"></div>';
-            html += '</div>';
-            html += '</div>';
-        }
-
-        html += '</div>';
-    }
-    document.getElementById('stepsBuilderContainer').innerHTML = html;
-}
-
-// ==========================================================================
-// PEMBENTUK HTML SIMBOL SVG, IDENTITAS SOP, COLGROUP, BARIS, & HISTORIS
-// ==========================================================================
-
-function getFormData() {
-    var nomorFinal = (document.getElementById('inpNomorSOPLengkap').value || '').trim();
-    if (!nomorFinal) nomorFinal = assembleNomorSOP();
-
+function getIdentityData() {
+    var logoSrc = customLogoDataUrl || 'Lambang_Bondowoso.jpg';
     return {
-        pemda: document.getElementById('cfgPemda').value,
-        dinas: document.getElementById('cfgDinas').value,
-        puskesmas: document.getElementById('cfgPuskesmas').value,
-        kaPuskesmas: document.getElementById('cfgKaPuskesmas').value,
-        nipKa: document.getElementById('cfgNipKa').value,
-        judul: document.getElementById('inpJudul').value,
-        formatNoSOP: nomorFinal,
-        tglBuat: formatTanggalIndo(document.getElementById('inpTglBuat').value),
-        tglRevisi: formatTanggalIndo(document.getElementById('inpTglRevisi').value),
-        tglEfektif: formatTanggalIndo(document.getElementById('inpTglEfektif').value),
-        peringatan: document.getElementById('inpPeringatan').value,
-        kualifikasi: document.getElementById('inpKualifikasi').value,
-        peralatan: document.getElementById('inpPeralatan').value,
-        pencatatan: document.getElementById('InpPencatatan').value
+        logoSrc: logoSrc,
+        pemda: (document.getElementById('cfgPemda').value || '').trim(),
+        dinas: (document.getElementById('cfgDinas').value || '').trim(),
+        puskesmas: (document.getElementById('cfgPuskesmas').value || '').trim(),
+        alamat1: (document.getElementById('cfgAlamat1').value || '').trim(),
+        alamat2: (document.getElementById('cfgAlamat2').value || '').trim(),
+        kota: (document.getElementById('cfgKota').value || '').trim() || 'Bondowoso',
+        namaSK: (document.getElementById('cfgNamaSK').value || '').trim().toUpperCase(),
+        kaPuskesmas: (document.getElementById('cfgKaPuskesmas').value || '').trim(),
+        nipKa: (document.getElementById('cfgNipKa').value || '').trim()
     };
 }
 
-function buildColgroupHtml() {
-    var isLandscape = PAPER_MODES[currentPaperMode].landscape;
-    var n = Math.max(1, pelaksanaList.length);
-
-    var wNo, wUraian, wPelTotal, wKel, wWaktu, wOut, wKet;
-    if (isLandscape) {
-        wNo = 3.5;
-        wPelTotal = n >= 5 ? 38 : (n === 4 ? 34 : 30);
-        wUraian = n >= 5 ? 24.5 : (n === 4 ? 26.5 : 28.5);
-        wKel = 11;
-        wWaktu = 6.5;
-        wOut = 10.5;
-        wKet = 100 - (wNo + wUraian + wPelTotal + wKel + wWaktu + wOut);
-    } else {
-        if (n <= 3) {
-            wNo = 4;
-            wUraian = 27.5;
-            wPelTotal = 27;
-            wKel = 12.5;
-            wWaktu = 6.5;
-            wOut = 11;
-            wKet = 11.5;
-        } else if (n === 4) {
-            wNo = 3.8;
-            wUraian = 25.2;
-            wPelTotal = 31;
-            wKel = 12;
-            wWaktu = 6.5;
-            wOut = 10.5;
-            wKet = 11;
-        } else {
-            wNo = 3.5;
-            wUraian = 23.5;
-            wPelTotal = 35;
-            wKel = 11.5;
-            wWaktu = 6;
-            wOut = 10;
-            wKet = 10.5;
-        }
-    }
-
-    var eachPel = (wPelTotal / n).toFixed(3);
-    var cols = '<colgroup>' +
-        '<col style="width:' + wNo + '%">' +
-        '<col style="width:' + wUraian + '%">';
-    for (var i = 0; i < n; i++) {
-        cols += '<col style="width:' + eachPel + '%">';
-    }
-    cols += '<col style="width:' + wKel + '%">' +
-        '<col style="width:' + wWaktu + '%">' +
-        '<col style="width:' + wOut + '%">' +
-        '<col style="width:' + wKet.toFixed(2) + '%">' +
-        '</colgroup>';
-    return cols;
+function logoImgHtml(cssClass, logoSrc) {
+    return '<img src="' + logoSrc + '" alt="Logo Daerah" class="' + cssClass + '" onerror="if(!this.dataset.tried){this.dataset.tried=1;this.src=\'Lambang_Bondowoso (1).jpg\';}else{this.style.visibility=\'hidden\';}" />';
 }
 
-function buildShapeSvg(jenis, shapeId) {
-    if (jenis === 'start' || jenis === 'end') {
-        return '<svg class="flow-svg" id="' + shapeId + '" data-shape="' + jenis + '" width="34" height="17" viewBox="0 0 34 17">' +
-            '<rect x="1" y="1" width="32" height="15" rx="7.5" ry="7.5" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>' +
-            '</svg>';
-    }
-    if (jenis === 'decision') {
-        return '<svg class="flow-svg" id="' + shapeId + '" data-shape="decision" width="26" height="24" viewBox="0 0 26 24">' +
-            '<polygon points="13,1 25,12 13,23 1,12" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>' +
-            '</svg>';
-    }
-    return '<svg class="flow-svg" id="' + shapeId + '" data-shape="process" width="30" height="17" viewBox="0 0 30 17">' +
-        '<rect x="1" y="1" width="28" height="15" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>' +
-        '</svg>';
-}
+// Mengubah teks bebas menjadi array blok HTML (mendukung paragraf, list 1./a./-, dan tabel pipa |...|)
+function parseRichTextToBlocks(rawText, useIndent) {
+    if (!rawText || !rawText.trim()) return [];
+    var lines = rawText.replace(/\r\n/g, '\n').split('\n');
+    var blocks = [];
+    var i = 0;
 
-function buildOffPageSvg(symbolText, shapeId) {
-    var innerText = symbolText
-        ? '<text x="11" y="11.5" text-anchor="middle" font-size="9" font-weight="bold" font-family="Arial" fill="#000000">' + escapeHtml(symbolText) + '</text>'
-        : '';
-    return '<svg class="flow-svg" id="' + shapeId + '" data-shape="offpage" width="22" height="21" viewBox="0 0 22 21">' +
-        '<polygon points="1,1 21,1 21,12 11,20 1,12" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>' +
-        innerText +
-        '</svg>';
-}
-
-function buildHeaderPageOne(data) {
-    var logoSrc = customLogoDataUrl || 'Lambang_Bondowoso.jpg';
-    var htmlDasar = dasarHukumList.map(function (d) { return '<li>' + escapeHtml(d) + '</li>'; }).join('');
-    var htmlKet = keterkaitanList.map(function (k) { return '<li>' + escapeHtml(k) + '</li>'; }).join('');
-
-    return '<table class="sop-header-table">' +
-        '<tr>' +
-            '<td rowspan="6" class="logo-cell">' +
-                '<img src="' + logoSrc + '" alt="Logo Daerah" class="sop-logo-img" onload="drawConnectors()" onerror="if(!this.dataset.tried){this.dataset.tried=1;this.src=\'Lambang_Bondowoso (1).jpg\';}else{this.style.visibility=\'hidden\';}" />' +
-                '<div class="instansi-text">' + escapeHtml(data.pemda) + '<br>' + escapeHtml(data.dinas) + '<br>' + escapeHtml(data.puskesmas) + '</div>' +
-            '</td>' +
-            '<td class="meta-lbl">NOMOR SOP</td>' +
-            '<td class="meta-val">' + escapeHtml(data.formatNoSOP) + '</td>' +
-        '</tr>' +
-        '<tr><td class="meta-lbl">TGL. PEMBUATAN</td><td class="meta-val">' + data.tglBuat + '</td></tr>' +
-        '<tr><td class="meta-lbl">TGL. REVISI</td><td class="meta-val">' + data.tglRevisi + '</td></tr>' +
-        '<tr><td class="meta-lbl">TGL. EFEKTIF</td><td class="meta-val">' + data.tglEfektif + '</td></tr>' +
-        '<tr>' +
-            '<td class="meta-lbl">DISAHKAN OLEH</td>' +
-            '<td class="sig-cell">' +
-                '<div>KEPALA ' + escapeHtml(data.puskesmas).toUpperCase() + '</div>' +
-                '<div class="sig-space"></div>' +
-                '<div class="sig-nama">' + escapeHtml(data.kaPuskesmas) + '</div>' +
-                '<div>NIP. ' + escapeHtml(data.nipKa) + '</div>' +
-            '</td>' +
-        '</tr>' +
-        '<tr>' +
-            '<td class="meta-lbl">NAMA SOP</td>' +
-            '<td class="meta-val nama-sop-val">' + escapeHtml(data.judul) + '</td>' +
-        '</tr>' +
-    '</table>' +
-    '<table class="sop-meta-grid">' +
-        '<tr>' +
-            '<td><div class="section-box-title">DASAR HUKUM</div><ol class="meta-list-ol">' + htmlDasar + '</ol></td>' +
-            '<td><div class="section-box-title">KUALIFIKASI PELAKSANA</div><div class="meta-text-body">' + escapeHtml(data.kualifikasi) + '</div></td>' +
-        '</tr>' +
-        '<tr>' +
-            '<td><div class="section-box-title">KETERKAITAN</div><ul class="meta-list-ul">' + htmlKet + '</ul></td>' +
-            '<td><div class="section-box-title">PERALATAN / PERLENGKAPAN</div><div class="meta-text-body">' + escapeHtml(data.peralatan) + '</div></td>' +
-        '</tr>' +
-        '<tr>' +
-            '<td><div class="section-box-title">PERINGATAN</div><div class="meta-text-body">' + escapeHtml(data.peringatan) + '</div></td>' +
-            '<td><div class="section-box-title">PENCATATAN DAN PENDATAAN</div><div class="meta-text-body">' + escapeHtml(data.pencatatan) + '</div></td>' +
-        '</tr>' +
-    '</table>';
-}
-
-function buildTableHeadHtml() {
-    var activeActors = pelaksanaList.length ? pelaksanaList : ['Pelaksana'];
-    var pelaksanaTh = activeActors.map(function (name) {
-        return '<th>' + escapeHtml(name) + '</th>';
-    }).join('');
-
-    return buildColgroupHtml() +
-        '<thead>' +
-            '<tr>' +
-                '<th rowspan="2">No</th>' +
-                '<th rowspan="2">Uraian Kegiatan</th>' +
-                '<th colspan="' + activeActors.length + '">Pelaksana</th>' +
-                '<th colspan="3">Mutu Baku</th>' +
-                '<th rowspan="2">Keterangan</th>' +
-            '</tr>' +
-            '<tr>' +
-                pelaksanaTh +
-                '<th>Kelengkapan</th>' +
-                '<th>Waktu</th>' +
-                '<th>Output</th>' +
-            '</tr>' +
-        '</thead>';
-}
-
-function buildStepRowHtml(globalIdx, sItem, assignIds) {
-    var activeActors = pelaksanaList.length ? pelaksanaList : ['Pelaksana'];
-    var pelaksanaCells = '';
-    var matched = false;
-
-    for (var pc = 0; pc < activeActors.length; pc++) {
-        var isMatch = (sItem.pelaksana === activeActors[pc]) ||
-            (!matched && pc === activeActors.length - 1 && activeActors.indexOf(sItem.pelaksana) === -1);
-        if (isMatch) {
-            matched = true;
-            var shapeId = assignIds ? ('shape-' + globalIdx) : ('tmp-shape-' + globalIdx);
-            pelaksanaCells += '<td class="flow-cell" data-step-idx="' + globalIdx + '" data-pelaksana-idx="' + pc + '">' +
-                buildShapeSvg(sItem.jenis, shapeId) +
-                '</td>';
-        } else {
-            pelaksanaCells += '<td class="flow-cell"></td>';
-        }
-    }
-
-    var ketText = (sItem.keterangan && sItem.keterangan.trim() !== '') ? escapeHtml(sItem.keterangan.trim()) : '';
-
-    return '<tr class="step-row">' +
-        '<td class="col-no">' + (globalIdx + 1) + '</td>' +
-        '<td class="col-uraian">' + escapeHtml(sItem.kegiatan) + '</td>' +
-        pelaksanaCells +
-        '<td class="col-mutu">' + escapeHtml(sItem.kelengkapan || '') + '</td>' +
-        '<td class="col-waktu">' + escapeHtml(sItem.waktu || '') + '</td>' +
-        '<td class="col-mutu">' + escapeHtml(sItem.output || '') + '</td>' +
-        '<td class="col-ket">' + ketText + '</td>' +
-    '</tr>';
-}
-
-function buildConnectorRowHtml(pelaksanaName, symbolText, shapeId) {
-    var activeActors = pelaksanaList.length ? pelaksanaList : ['Pelaksana'];
-    var targetIdx = activeActors.indexOf(pelaksanaName);
-    if (targetIdx === -1) targetIdx = 0;
-
-    var cells = '';
-    for (var pc = 0; pc < activeActors.length; pc++) {
-        if (pc === targetIdx) {
-            cells += '<td class="flow-cell">' + buildOffPageSvg(symbolText, shapeId) + '</td>';
-        } else {
-            cells += '<td class="flow-cell"></td>';
-        }
-    }
-
-    return '<tr class="connector-row">' +
-        '<td></td><td></td>' +
-        cells +
-        '<td></td><td></td><td></td><td></td>' +
-    '</tr>';
-}
-
-function buildHistorisTableHtml(isStandalone) {
-    var rows = historisList.length ? historisList : [{ yangDiubah: '', isiPerubahan: '', tglBerlaku: '' }];
-    var bodyHtml = '';
-    for (var i = 0; i < rows.length; i++) {
-        var r = rows[i];
-        var tglDisplay = r.tglBerlaku ? formatTanggalIndo(r.tglBerlaku) : '';
-        bodyHtml += '<tr>' +
-            '<td class="col-no">' + (i + 1) + '</td>' +
-            '<td>' + escapeHtml(r.yangDiubah || '') + '</td>' +
-            '<td>' + escapeHtml(r.isiPerubahan || '') + '</td>' +
-            '<td style="text-align:center;">' + tglDisplay + '</td>' +
-        '</tr>';
-    }
-
-    return '<div class="historis-section' + (isStandalone ? ' standalone' : '') + '">' +
-        '<div class="historis-title">REKAMAN HISTORIS PERUBAHAN</div>' +
-        '<table class="historis-table">' +
-            '<colgroup>' +
-                '<col style="width: 6%">' +
-                '<col style="width: 28%">' +
-                '<col style="width: 44%">' +
-                '<col style="width: 22%">' +
-            '</colgroup>' +
-            '<thead>' +
-                '<tr>' +
-                    '<th>No</th>' +
-                    '<th>Yang Diubah</th>' +
-                    '<th>Isi Perubahan</th>' +
-                    '<th>Tanggal Mulai Diberlakukan</th>' +
-                '</tr>' +
-            '</thead>' +
-            '<tbody>' + bodyHtml + '</tbody>' +
-        '</table>' +
-    '</div>';
-}
-
-// ==========================================================================
-// PAGINASI DINAMIS & PENGUNCIAN TINGGI BARIS ANTI-DRIFT CETAK PDF/PRINTER
-// ==========================================================================
-
-function getPageMaxContentHeight(pageEl) {
-    var computed = window.getComputedStyle(pageEl);
-    var padTop = parseFloat(computed.paddingTop) || 0;
-    var padBottom = parseFloat(computed.paddingBottom) || 0;
-    return Math.floor(pageEl.clientHeight - padTop - padBottom);
-}
-
-function computeDynamicPageRanges(container, data) {
-    if (stepsList.length === 0) {
-        return [{ start: 0, count: 0 }];
-    }
-
-    var ranges = [];
-    var cursor = 0;
-    var pageIdx = 0;
-    var PRINT_ROW_BUFFER = 3;
-
-    while (cursor < stepsList.length) {
-        var tempPage = document.createElement('div');
-        tempPage.className = 'a4-page';
-        tempPage.setAttribute('data-page-idx', pageIdx);
-        tempPage.style.visibility = 'hidden';
-
-        var headerHtml = (pageIdx === 0) ? buildHeaderPageOne(data) : '';
-        tempPage.innerHTML =
-            '<div class="page-body">' +
-                headerHtml +
-                '<div class="sop-table-wrap"><table class="sop-table">' + buildTableHeadHtml() + '<tbody></tbody></table></div>' +
-            '</div>';
-
-        container.appendChild(tempPage);
-
-        var maxBodyHeight = getPageMaxContentHeight(tempPage);
-        var pageBody = tempPage.querySelector('.page-body');
-        // FIX PENTING: targetkan langsung '.sop-table tbody' (bukan tbody milik tabel kop identitas!)
-        var tbody = tempPage.querySelector('.sop-table tbody');
-
-        if (pageIdx > 0) {
-            var prevPelaksana = stepsList[cursor - 1] ? stepsList[cursor - 1].pelaksana : pelaksanaList[0];
-            tbody.insertAdjacentHTML('beforeend', buildConnectorRowHtml(prevPelaksana, getConnectorSymbolText(pageIdx - 1), 'tmp-in-' + pageIdx));
+    while (i < lines.length) {
+        var line = lines[i].trim();
+        if (!line) {
+            i++;
+            continue;
         }
 
-        var testOutRow = document.createElement('tbody');
-        testOutRow.innerHTML = buildConnectorRowHtml(pelaksanaList[0] || 'Pelaksana', getConnectorSymbolText(pageIdx), 'tmp-measure-out');
-        var probeTr = testOutRow.firstElementChild;
-        tbody.appendChild(probeTr);
-        var offPageRowHeight = probeTr.offsetHeight || 27;
-        tbody.removeChild(probeTr);
-
-        var count = 0;
-        while (cursor + count < stepsList.length) {
-            var stepIdx = cursor + count;
-            tbody.insertAdjacentHTML('beforeend', buildStepRowHtml(stepIdx, stepsList[stepIdx], false));
-
-            var isLastGlobalStep = (stepIdx === stepsList.length - 1);
-            var reserve = isLastGlobalStep ? 0 : offPageRowHeight;
-            var projectedBuffer = (count + 1) * PRINT_ROW_BUFFER + 4;
-
-            if (pageBody.offsetHeight + reserve + projectedBuffer > maxBodyHeight) {
-                if (count === 0) {
-                    count = 1;
-                    break;
+        // Deteksi tabel pipa: | Col 1 | Col 2 |
+        if (line.charAt(0) === '|' && line.charAt(line.length - 1) === '|') {
+            var tableLines = [];
+            while (i < lines.length) {
+                var tl = lines[i].trim();
+                if (tl.charAt(0) === '|' && tl.charAt(tl.length - 1) === '|') {
+                    tableLines.push(tl);
+                    i++;
                 } else {
-                    tbody.removeChild(tbody.lastElementChild);
                     break;
                 }
             }
-            count++;
+            var parsedRows = [];
+            for (var t = 0; t < tableLines.length; t++) {
+                var inner = tableLines[t].slice(1, -1);
+                var cells = inner.split('|').map(function (c) { return c.trim(); });
+                // Lewati baris pemisah markdown |---|---|
+                var isSep = cells.every(function (c) { return /^[-:\s]+$/.test(c); });
+                if (!isSep) parsedRows.push(cells);
+            }
+            if (parsedRows.length > 0) {
+                var thtml = '<table class="doc-content-table"><thead><tr>';
+                for (var h = 0; h < parsedRows[0].length; h++) {
+                    thtml += '<th>' + escapeHtml(parsedRows[0][h]) + '</th>';
+                }
+                thtml += '</tr></thead><tbody>';
+                for (var r = 1; r < parsedRows.length; r++) {
+                    thtml += '<tr>';
+                    for (var c = 0; c < parsedRows[0].length; c++) {
+                        thtml += '<td>' + escapeHtml(parsedRows[r][c] || '') + '</td>';
+                    }
+                    thtml += '</tr>';
+                }
+                thtml += '</tbody></table>';
+                blocks.push({ html: thtml, keepWithNext: false });
+            }
+            continue;
         }
 
-        container.removeChild(tempPage);
-        ranges.push({ start: cursor, count: count });
-        cursor += count;
-        pageIdx++;
-
-        if (pageIdx > 30) break;
-    }
-
-    if (ranges.length > 1) {
-        var lastRange = ranges[ranges.length - 1];
-        var prevRange = ranges[ranges.length - 2];
-        if (lastRange.count === 1 && prevRange.count > 2) {
-            prevRange.count -= 1;
-            lastRange.start -= 1;
-            lastRange.count += 1;
-        }
-    }
-
-    return ranges;
-}
-
-function lockRowExactHeight(tr, hPx) {
-    tr.style.height = hPx + 'px';
-    var cells = tr.children;
-    for (var c = 0; c < cells.length; c++) {
-        cells[c].style.height = hPx + 'px';
-    }
-}
-
-function lockStaticTableRows(pageDiv) {
-    var headRows = pageDiv.querySelectorAll('.sop-table thead tr');
-    for (var h = 0; h < headRows.length; h++) {
-        var hh = Math.ceil(headRows[h].getBoundingClientRect().height) + 1;
-        headRows[h].style.height = hh + 'px';
-    }
-    var connRows = pageDiv.querySelectorAll('.sop-table tbody tr.connector-row');
-    for (var c = 0; c < connRows.length; c++) {
-        var ch = Math.ceil(connRows[c].getBoundingClientRect().height);
-        lockRowExactHeight(connRows[c], ch);
-    }
-}
-
-function balanceFullPageTableHeight(pageDiv) {
-    lockStaticTableRows(pageDiv);
-    var maxBodyHeight = getPageMaxContentHeight(pageDiv);
-    var pageBody = pageDiv.querySelector('.page-body');
-    if (!pageBody) return;
-
-    var stepRows = pageDiv.querySelectorAll('.sop-table tbody tr.step-row');
-    if (stepRows.length === 0) return;
-
-    var baseHeights = [];
-    for (var i = 0; i < stepRows.length; i++) {
-        baseHeights.push(Math.ceil(stepRows[i].getBoundingClientRect().height));
-    }
-
-    var slack = Math.floor(maxBodyHeight - pageBody.offsetHeight);
-    if (slack > 1) {
-        var addPerRow = Math.floor(slack / stepRows.length);
-        var remainder = slack % stepRows.length;
-
-        for (var j = 0; j < stepRows.length; j++) {
-            var targetH = baseHeights[j] + addPerRow + (j < remainder ? 1 : 0);
-            lockRowExactHeight(stepRows[j], targetH);
+        // Deteksi daftar bernomor / huruf / bullet
+        var listMatch = line.match(/^(\d+\.|[a-zA-Z]\.|-|•)\s+(.*)$/);
+        if (listMatch) {
+            var marker = listMatch[1] === '-' ? '•' : listMatch[1];
+            blocks.push({
+                html: '<div class="doc-list-item"><span class="doc-list-num">' + escapeHtml(marker) + '</span><div class="doc-list-text">' + escapeHtml(listMatch[2]) + '</div></div>',
+                keepWithNext: false
+            });
+            i++;
+            continue;
         }
 
-        var residual = Math.floor(maxBodyHeight - pageBody.offsetHeight);
-        if (residual !== 0) {
-            var lastRow = stepRows[stepRows.length - 1];
-            var curLastH = Math.floor(lastRow.getBoundingClientRect().height);
-            lockRowExactHeight(lastRow, Math.max(30, curLastH + residual));
-        }
-    } else {
-        for (var m = 0; m < stepRows.length; m++) {
-            lockRowExactHeight(stepRows[m], baseHeights[m]);
-        }
+        // Paragraf standar
+        blocks.push({
+            html: '<p class="doc-para' + (useIndent ? ' doc-para-indent' : '') + '">' + escapeHtml(line) + '</p>',
+            keepWithNext: false
+        });
+        i++;
     }
-}
-
-function stabilizeLastPageRowHeights(pageDiv) {
-    lockStaticTableRows(pageDiv);
-    var maxBodyHeight = getPageMaxContentHeight(pageDiv);
-    var pageBody = pageDiv.querySelector('.page-body');
-    if (!pageBody) return;
-
-    var stepRows = pageDiv.querySelectorAll('.sop-table tbody tr.step-row');
-    if (stepRows.length === 0) return;
-
-    var availSlack = Math.max(0, Math.floor(maxBodyHeight - pageBody.offsetHeight));
-    var safeExtra = Math.min(3, Math.floor(availSlack / stepRows.length));
-
-    var heights = [];
-    for (var i = 0; i < stepRows.length; i++) {
-        heights.push(Math.ceil(stepRows[i].getBoundingClientRect().height) + safeExtra);
-    }
-    for (var j = 0; j < stepRows.length; j++) {
-        lockRowExactHeight(stepRows[j], heights[j]);
-    }
+    return blocks;
 }
 
 // ==========================================================================
-// RENDER PREVIEW MULTI-HALAMAN + LEMBAR HISTORIS OTOMATIS
+// MESIN PAGINASI OTOMATIS MULTI-HALAMAN (ANTI-TERPOTONG & ANTI-ORPHAN)
+// ==========================================================================
+
+function createDocPageShell(options) {
+    options = options || {};
+    var page = document.createElement('div');
+    page.className = 'doc-page' + (options.isCover ? ' cover-page' : '');
+
+    var innerHtml = '';
+    if (options.runningHeaderHtml) {
+        innerHtml += '<div class="page-running-header">' + options.runningHeaderHtml + '</div>';
+    }
+    innerHtml += '<div class="page-body"></div>';
+    if (options.footerText) {
+        innerHtml += '<div class="page-running-footer">' + escapeHtml(options.footerText) + '</div>';
+    }
+    page.innerHTML = innerHtml;
+    return page;
+}
+
+function getAvailableBodyHeight(pageEl) {
+    var comp = window.getComputedStyle(pageEl);
+    var padT = parseFloat(comp.paddingTop) || 0;
+    var padB = parseFloat(comp.paddingBottom) || 0;
+    var hdr = pageEl.querySelector('.page-running-header');
+    var ftr = pageEl.querySelector('.page-running-footer');
+    var hdrH = hdr ? (hdr.offsetHeight + (parseFloat(window.getComputedStyle(hdr).marginBottom) || 0)) : 0;
+    var ftrH = ftr ? (ftr.offsetHeight + 4) : 0;
+    return Math.floor(pageEl.clientHeight - padT - padB - hdrH - ftrH) - 4;
+}
+
+function paginateFlowBlocks(container, blocks, pageFactory) {
+    var pages = [];
+    var currentPage = null;
+    var currentBody = null;
+    var maxH = 0;
+    var anchorPageMap = {};
+
+    function openNewPage() {
+        currentPage = pageFactory(pages.length);
+        container.appendChild(currentPage);
+        currentBody = currentPage.querySelector('.page-body');
+        maxH = getAvailableBodyHeight(currentPage);
+        pages.push(currentPage);
+    }
+
+    openNewPage();
+
+    for (var i = 0; i < blocks.length; i++) {
+        var blk = blocks[i];
+
+        if (blk.pageBreakBefore && currentBody.children.length > 0) {
+            openNewPage();
+        }
+
+        // Kumpulkan grup keepWithNext (misal Judul BAB + Sub-BAB + Paragraf pertama agar tidak yatim di bawah halaman)
+        var groupEnd = i;
+        while (blocks[groupEnd].keepWithNext && groupEnd + 1 < blocks.length && !blocks[groupEnd + 1].pageBreakBefore) {
+            groupEnd++;
+        }
+
+        var insertedNodes = [];
+        for (var g = i; g <= groupEnd; g++) {
+            var wrap = document.createElement('div');
+            wrap.innerHTML = blocks[g].html;
+            var node = wrap.firstElementChild || wrap;
+            if (currentBody.children.length === 0 && node.classList && node.classList.contains('book-bab-header')) {
+                node.classList.add('is-first-on-page');
+            }
+            currentBody.appendChild(node);
+            insertedNodes.push({ node: node, blk: blocks[g] });
+        }
+
+        if (currentBody.scrollHeight > maxH && currentBody.children.length > insertedNodes.length) {
+            for (var r = 0; r < insertedNodes.length; r++) {
+                currentBody.removeChild(insertedNodes[r].node);
+            }
+            openNewPage();
+            for (var a = 0; a < insertedNodes.length; a++) {
+                var n2 = insertedNodes[a].node;
+                if (a === 0 && n2.classList && n2.classList.contains('book-bab-header')) {
+                    n2.classList.add('is-first-on-page');
+                }
+                currentBody.appendChild(n2);
+            }
+        }
+
+        for (var k = 0; k < insertedNodes.length; k++) {
+            if (insertedNodes[k].blk.anchorId) {
+                anchorPageMap[insertedNodes[k].blk.anchorId] = pages.length;
+            }
+        }
+
+        i = groupEnd;
+    }
+
+    return { pages: pages, anchorPageMap: anchorPageMap };
+}
+
+// ==========================================================================
+// RENDER 1: SK KEPALA PUSKESMAS (LEX SPECIALIS)
+// ==========================================================================
+
+function buildSKBlocks(idData) {
+    var blocks = [];
+    var nomor = (skState.nomorLengkap || '').trim() || assembleNomor(skState.kodeDepan, skState.noUrut, skState.kodeUnit, skState.tahun);
+    var judulUpper = (skState.judul || '').trim().toUpperCase();
+    var puskUpper = idData.puskesmas.toUpperCase();
+
+    // 1. Kop Surat Resmi (Halaman 1)
+    if (skState.showKop) {
+        var addrHtml = '';
+        if (idData.alamat1) addrHtml += '<div class="sk-kop-addr">' + escapeHtml(idData.alamat1) + '</div>';
+        if (idData.alamat2) addrHtml += '<div class="sk-kop-addr">' + escapeHtml(idData.alamat2) + '</div>';
+
+        blocks.push({
+            html: '<div>' +
+                '<div class="sk-kop-wrap">' +
+                    logoImgHtml('sk-kop-logo', idData.logoSrc) +
+                    '<div class="sk-kop-text">' +
+                        '<div class="sk-kop-pemda">' + escapeHtml(idData.pemda) + '</div>' +
+                        '<div class="sk-kop-dinas">' + escapeHtml(idData.dinas) + '</div>' +
+                        '<div class="sk-kop-pusk">' + escapeHtml(idData.puskesmas) + '</div>' +
+                        addrHtml +
+                    '</div>' +
+                '</div>' +
+                '<div class="sk-kop-double-line"></div>' +
+            '</div>',
+            keepWithNext: true
+        });
+    }
+
+    // 2. Judul SK
+    var nomorPrefix = skState.nomorColon ? 'NOMOR : ' : 'NOMOR ';
+    var rahmatHtml = skState.showRahmat
+        ? '<div class="sk-title-gap"></div><div class="sk-title-line">DENGAN RAHMAT TUHAN YANG MAHA ESA</div>'
+        : '';
+
+    blocks.push({
+        html: '<div class="sk-title-block">' +
+            '<div class="sk-title-line">KEPUTUSAN KEPALA ' + escapeHtml(puskUpper) + '</div>' +
+            '<div class="sk-title-line">' + nomorPrefix + escapeHtml(nomor) + '</div>' +
+            '<div class="sk-title-gap"></div>' +
+            '<div class="sk-title-line">TENTANG</div>' +
+            '<div class="sk-title-line">' + escapeHtml(judulUpper) + '</div>' +
+            rahmatHtml +
+            '<div class="sk-title-gap"></div>' +
+            '<div class="sk-title-line">KEPALA ' + escapeHtml(puskUpper) + ',</div>' +
+        '</div>',
+        keepWithNext: true
+    });
+
+    // 3. Menimbang
+    for (var m = 0; m < skState.menimbang.length; m++) {
+        var mText = (skState.menimbang[m] || '').trim();
+        if (!mText) continue;
+        blocks.push({
+            html: '<table class="sk-row-table"><tr>' +
+                '<td class="sk-col-lbl">' + (m === 0 ? 'Menimbang' : '') + '</td>' +
+                '<td class="sk-col-colon">' + (m === 0 ? ':' : '') + '</td>' +
+                '<td class="sk-col-num">' + getAlphaLabel(m) + '.</td>' +
+                '<td class="sk-col-val">' + escapeHtml(mText) + '</td>' +
+            '</tr></table>',
+            keepWithNext: false
+        });
+    }
+
+    // 4. Mengingat
+    for (var g = 0; g < skState.mengingat.length; g++) {
+        var gText = (skState.mengingat[g] || '').trim();
+        if (!gText) continue;
+        blocks.push({
+            html: '<table class="sk-row-table"><tr>' +
+                '<td class="sk-col-lbl">' + (g === 0 ? 'Mengingat' : '') + '</td>' +
+                '<td class="sk-col-colon">' + (g === 0 ? ':' : '') + '</td>' +
+                '<td class="sk-col-num">' + (g + 1) + '.</td>' +
+                '<td class="sk-col-val">' + escapeHtml(gText) + '</td>' +
+            '</tr></table>',
+            keepWithNext: false
+        });
+    }
+
+    // 5. Memperhatikan (Opsional)
+    var validMemp = skState.memperhatikan.filter(function (x) { return (x || '').trim() !== ''; });
+    for (var mp = 0; mp < validMemp.length; mp++) {
+        blocks.push({
+            html: '<table class="sk-row-table"><tr>' +
+                '<td class="sk-col-lbl">' + (mp === 0 ? 'Memperhatikan' : '') + '</td>' +
+                '<td class="sk-col-colon">' + (mp === 0 ? ':' : '') + '</td>' +
+                '<td class="sk-col-num">' + (mp + 1) + '.</td>' +
+                '<td class="sk-col-val">' + escapeHtml(validMemp[mp].trim()) + '</td>' +
+            '</tr></table>',
+            keepWithNext: false
+        });
+    }
+
+    // 6. MEMUTUSKAN + Menetapkan
+    blocks.push({
+        html: '<div class="sk-memutuskan">MEMUTUSKAN:</div>',
+        keepWithNext: true
+    });
+
+    blocks.push({
+        html: '<table class="sk-row-table"><tr>' +
+            '<td class="sk-col-lbl">Menetapkan</td>' +
+            '<td class="sk-col-colon">:</td>' +
+            '<td class="sk-col-val" style="font-weight:bold;">KEPUTUSAN KEPALA ' + escapeHtml(puskUpper) + ' TENTANG ' + escapeHtml(judulUpper) + '.</td>' +
+        '</tr></table>',
+        keepWithNext: true
+    });
+
+    // 7. Diktum KESATU, KEDUA, dst.
+    for (var d = 0; d < skState.diktum.length; d++) {
+        var dText = (skState.diktum[d] || '').trim();
+        if (!dText) continue;
+        blocks.push({
+            html: '<table class="sk-row-table"><tr>' +
+                '<td class="sk-col-lbl">' + getDiktumLabel(d) + '</td>' +
+                '<td class="sk-col-colon">:</td>' +
+                '<td class="sk-col-val">' + escapeHtml(dText) + '</td>' +
+            '</tr></table>',
+            keepWithNext: false
+        });
+    }
+
+    // 8. Kaki SK & Tanda Tangan (LEX SPECIALIS: NAMA KAPITAL TANPA GELAR & NIP)
+    blocks.push({
+        html: '<div class="sk-sig-wrap">' +
+            '<div class="sk-sig-box">' +
+                '<table class="sk-sig-meta-table">' +
+                    '<tr><td style="width:30mm;">Ditetapkan di</td><td>' + escapeHtml(idData.kota) + '</td></tr>' +
+                    '<tr><td>pada tanggal</td><td>' + escapeHtml(formatTanggalIndo(skState.tanggal)) + '</td></tr>' +
+                '</table>' +
+                '<div class="sk-sig-jabatan">KEPALA ' + escapeHtml(puskUpper) + ',</div>' +
+                '<div class="sk-sig-space"></div>' +
+                '<div class="sk-sig-nama-lex">' + escapeHtml(idData.namaSK || 'NAMA PEJABAT') + '</div>' +
+            '</div>' +
+        '</div>',
+        keepWithNext: false
+    });
+
+    // 9. Tembusan (Opsional)
+    var validTemb = skState.tembusan.filter(function (x) { return (x || '').trim() !== ''; });
+    if (validTemb.length > 0) {
+        var tItems = validTemb.map(function (t) { return '<li>' + escapeHtml(t.trim()) + '</li>'; }).join('');
+        blocks.push({
+            html: '<div class="sk-tembusan-wrap">' +
+                '<div class="sk-tembusan-title">Tembusan disampaikan kepada Yth.:</div>' +
+                '<ol class="sk-tembusan-list">' + tItems + '</ol>' +
+            '</div>',
+            keepWithNext: false
+        });
+    }
+
+    // 10. Lampiran SK (Opsional — Halaman Baru)
+    if (skState.showLampiran) {
+        blocks.push({
+            pageBreakBefore: true,
+            keepWithNext: true,
+            html: '<div class="sk-lamp-header-wrap">' +
+                '<div class="sk-lamp-header-box">' +
+                    '<table class="sk-lamp-header-table">' +
+                        '<tr><td colspan="3" style="font-weight:bold;">LAMPIRAN</td></tr>' +
+                        '<tr><td colspan="3">KEPUTUSAN KEPALA ' + escapeHtml(puskUpper) + '</td></tr>' +
+                        '<tr><td style="width:22mm;">NOMOR</td><td style="width:4mm;">:</td><td>' + escapeHtml(nomor) + '</td></tr>' +
+                        '<tr><td>TENTANG</td><td>:</td><td>' + escapeHtml(judulUpper) + '</td></tr>' +
+                    '</table>' +
+                '</div>' +
+            '</div>'
+        });
+
+        if ((skState.lampiran.judul || '').trim()) {
+            blocks.push({
+                html: '<div class="sk-lamp-title">' + escapeHtml(skState.lampiran.judul.trim().toUpperCase()) + '</div>',
+                keepWithNext: true
+            });
+        }
+
+        var introBlocks = parseRichTextToBlocks(skState.lampiran.intro, false);
+        for (var ib = 0; ib < introBlocks.length; ib++) blocks.push(introBlocks[ib]);
+
+        // Tabel Lampiran (dipecah per baris secara cerdas atau dirender utuh jika ringkas)
+        var cols = skState.lampiran.cols || [];
+        var rows = skState.lampiran.rows || [];
+        if (cols.length > 0) {
+            var thHtml = '<tr>' + cols.map(function (c) { return '<th>' + escapeHtml(c) + '</th>'; }).join('') + '</tr>';
+            var trsHtml = '';
+            for (var r = 0; r < rows.length; r++) {
+                trsHtml += '<tr>';
+                for (var c = 0; c < cols.length; c++) {
+                    var align = c === 0 ? ' style="text-align:center;"' : '';
+                    trsHtml += '<td' + align + '>' + escapeHtml(rows[r][c] || '') + '</td>';
+                }
+                trsHtml += '</tr>';
+            }
+            blocks.push({
+                html: '<table class="doc-content-table"><thead>' + thHtml + '</thead><tbody>' + trsHtml + '</tbody></table>',
+                keepWithNext: false
+            });
+        }
+
+        var outroBlocks = parseRichTextToBlocks(skState.lampiran.outro, false);
+        for (var ob = 0; ob < outroBlocks.length; ob++) blocks.push(outroBlocks[ob]);
+
+        // Tanda Tangan Pengesahan Lampiran (Lex Specialis — Tanpa Gelar & NIP)
+        blocks.push({
+            html: '<div class="sk-sig-wrap" style="margin-top:16px;">' +
+                '<div class="sk-sig-box">' +
+                    '<div class="sk-sig-jabatan">KEPALA ' + escapeHtml(puskUpper) + ',</div>' +
+                    '<div class="sk-sig-space"></div>' +
+                    '<div class="sk-sig-nama-lex">' + escapeHtml(idData.namaSK || 'NAMA PEJABAT') + '</div>' +
+                '</div>' +
+            '</div>',
+            keepWithNext: false
+        });
+    }
+
+    return blocks;
+}
+
+function renderSKPreview(container, idData) {
+    var blocks = buildSKBlocks(idData);
+    var result = paginateFlowBlocks(container, blocks, function (pageIdx) {
+        return createDocPageShell({
+            footerText: pageIdx > 0 ? ('- ' + (pageIdx + 1) + ' -') : ''
+        });
+    });
+    return result.pages.length;
+}
+
+// ==========================================================================
+// RENDER 2 & 3: PEDOMAN & PANDUAN AKREDITASI (COVER + FRONT + BAB + DAFTAR ISI)
+// ==========================================================================
+
+function buildCoverPage(book, idData) {
+    var nomor = (book.nomorLengkap || '').trim() || assembleNomor(book.kodeDepan, book.noUrut, book.kodeUnit, book.tahun);
+    var page = createDocPageShell({ isCover: true });
+    var body = page.querySelector('.page-body');
+
+    var subtitleHtml = (book.subjudul || '').trim()
+        ? '<div class="cover-doc-subtitle">' + escapeHtml(book.subjudul.trim()) + '</div>'
+        : '';
+
+    var penyusunHtml = (book.penyusun || '').trim()
+        ? '<div class="cover-penyusun-lbl">Disusun Oleh :</div><div class="cover-penyusun-val">' + escapeHtml(book.penyusun.trim()) + '</div>'
+        : '';
+
+    body.innerHTML =
+        '<div class="book-cover-frame">' +
+            '<div class="book-cover-inner">' +
+                '<div class="cover-top">' +
+                    '<div class="cover-doc-type">' + escapeHtml(book.docKind) + '</div>' +
+                    '<div class="cover-doc-title">' + escapeHtml((book.judul || '').trim().toUpperCase()) + '</div>' +
+                    subtitleHtml +
+                    '<div class="cover-doc-nomor">Nomor : ' + escapeHtml(nomor) + '</div>' +
+                '</div>' +
+                '<div class="cover-middle">' +
+                    logoImgHtml('cover-logo', idData.logoSrc) +
+                    penyusunHtml +
+                '</div>' +
+                '<div class="cover-bottom">' +
+                    '<div>' + escapeHtml(idData.pemda) + '</div>' +
+                    '<div>' + escapeHtml(idData.dinas) + '</div>' +
+                    '<div>' + escapeHtml(idData.puskesmas) + '</div>' +
+                    '<div class="cover-tahun">TAHUN ' + escapeHtml((book.tahunCover || getDefaultYear()).trim()) + '</div>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+
+    return page;
+}
+
+function buildPengesahanPage(book, idData, romanPageLabel) {
+    var nomor = (book.nomorLengkap || '').trim() || assembleNomor(book.kodeDepan, book.noUrut, book.kodeUnit, book.tahun);
+    var page = createDocPageShell({ footerText: romanPageLabel });
+    var body = page.querySelector('.page-body');
+
+    body.innerHTML =
+        '<div class="front-section-title">LEMBAR PENGESAHAN</div>' +
+        '<table class="pengesahan-meta-table">' +
+            '<tr><td style="width:45mm; font-weight:bold;">Jenis Dokumen</td><td style="width:5mm;">:</td><td>' + escapeHtml(book.docKind) + '</td></tr>' +
+            '<tr><td style="font-weight:bold;">Judul Dokumen</td><td>:</td><td style="font-weight:bold;">' + escapeHtml((book.judul || '').trim().toUpperCase()) + '</td></tr>' +
+            '<tr><td style="font-weight:bold;">Nomor Dokumen</td><td>:</td><td>' + escapeHtml(nomor) + '</td></tr>' +
+            '<tr><td style="font-weight:bold;">Unit / Instansi</td><td>:</td><td>' + escapeHtml(idData.puskesmas) + '</td></tr>' +
+            '<tr><td style="font-weight:bold;">Penyusun</td><td>:</td><td>' + escapeHtml(book.penyusun || '-') + '</td></tr>' +
+            '<tr><td style="font-weight:bold;">Tanggal Berlaku</td><td>:</td><td>' + escapeHtml(formatTanggalIndo(book.tanggal)) + '</td></tr>' +
+        '</table>' +
+        '<p class="doc-para">Dokumen ' + escapeHtml(book.docKind.toLowerCase()) + ' ini telah diperiksa dan disahkan untuk digunakan sebagai acuan resmi dalam penyelenggaraan pelayanan dan kegiatan di lingkungan ' + escapeHtml(idData.puskesmas) + '.</p>' +
+        '<table class="pengesahan-sig-grid">' +
+            '<tr>' +
+                '<td>' +
+                    '<div>Disiapkan Oleh,</div>' +
+                    '<div style="font-weight:bold;">' + escapeHtml(book.jabatanPenyusun || 'Ketua Tim Penyusun') + '</div>' +
+                    '<div class="pengesahan-sig-space"></div>' +
+                    '<div class="pengesahan-sig-nama">' + escapeHtml(book.namaPenyusun || '-') + '</div>' +
+                    '<div>' + (book.nipPenyusun ? 'NIP. ' + escapeHtml(book.nipPenyusun) : '') + '</div>' +
+                '</td>' +
+                '<td>' +
+                    '<div>' + escapeHtml(idData.kota) + ', ' + escapeHtml(formatTanggalIndo(book.tanggal)) + '</div>' +
+                    '<div style="font-weight:bold;">Kepala ' + escapeHtml(idData.puskesmas) + '</div>' +
+                    '<div class="pengesahan-sig-space"></div>' +
+                    '<div class="pengesahan-sig-nama">' + escapeHtml(idData.kaPuskesmas) + '</div>' +
+                    '<div>NIP. ' + escapeHtml(idData.nipKa) + '</div>' +
+                '</td>' +
+            '</tr>' +
+        '</table>';
+
+    return page;
+}
+
+function buildKataPengantarPage(book, idData, romanPageLabel) {
+    var page = createDocPageShell({ footerText: romanPageLabel });
+    var body = page.querySelector('.page-body');
+    var paraBlocks = parseRichTextToBlocks(book.kataPengantar, true);
+    var parasHtml = paraBlocks.map(function (b) { return b.html; }).join('');
+
+    body.innerHTML =
+        '<div class="front-section-title">KATA PENGANTAR</div>' +
+        parasHtml +
+        '<div style="margin-top:12mm; display:flex; justify-content:flex-end;">' +
+            '<div style="width:74mm; text-align:center; line-height:1.38;">' +
+                '<div>' + escapeHtml(idData.kota) + ', ' + escapeHtml(formatTanggalIndo(book.tanggal)) + '</div>' +
+                '<div style="font-weight:bold;">Kepala ' + escapeHtml(idData.puskesmas) + '</div>' +
+                '<div style="height:18mm;"></div>' +
+                '<div class="pengesahan-sig-nama">' + escapeHtml(idData.kaPuskesmas) + '</div>' +
+                '<div>NIP. ' + escapeHtml(idData.nipKa) + '</div>' +
+            '</div>' +
+        '</div>';
+
+    return page;
+}
+
+function buildBookBodyBlocks(book) {
+    var blocks = [];
+    var chapters = book.chapters || [];
+
+    for (var i = 0; i < chapters.length; i++) {
+        var ch = chapters[i];
+        var rom = getRoman(i);
+
+        blocks.push({
+            anchorId: 'bab-' + i,
+            pageBreakBefore: (i > 0 && !!book.babNewPage),
+            keepWithNext: true,
+            html: '<div class="book-bab-header">BAB ' + rom + '<br>' + escapeHtml((ch.judul || '').trim().toUpperCase()) + '</div>'
+        });
+
+        var introBlocks = parseRichTextToBlocks(ch.intro, true);
+        for (var ib = 0; ib < introBlocks.length; ib++) {
+            blocks.push(introBlocks[ib]);
+        }
+
+        var subs = ch.subs || [];
+        for (var s = 0; s < subs.length; s++) {
+            var sub = subs[s];
+            var letter = String.fromCharCode(65 + (s % 26));
+            blocks.push({
+                anchorId: 'sub-' + i + '-' + s,
+                keepWithNext: true,
+                html: '<div class="book-sub-header">' + letter + '. ' + escapeHtml((sub.judul || '').trim()) + '</div>'
+            });
+
+            var subBlocks = parseRichTextToBlocks(sub.isi, true);
+            for (var sb = 0; sb < subBlocks.length; sb++) {
+                blocks.push(subBlocks[sb]);
+            }
+        }
+    }
+    return blocks;
+}
+
+function renderBookPreview(container, book, idData) {
+    var nomor = (book.nomorLengkap || '').trim() || assembleNomor(book.kodeDepan, book.noUrut, book.kodeUnit, book.tahun);
+    var pageCount = 0;
+
+    // 1. Cover (Halaman 1)
+    container.appendChild(buildCoverPage(book, idData));
+    pageCount++;
+
+    // 2. Halaman Depan (Romawi Kecil: i, ii, iii)
+    var frontEntries = [];
+    var romIdx = 0;
+    var smallRomans = ['i', 'ii', 'iii', 'iv', 'v', 'vi'];
+
+    if (book.showPengesahan) {
+        var pLabel = smallRomans[romIdx++];
+        container.appendChild(buildPengesahanPage(book, idData, pLabel));
+        frontEntries.push({ title: 'LEMBAR PENGESAHAN', page: pLabel });
+        pageCount++;
+    }
+
+    if (book.showKataPengantar) {
+        var kpLabel = smallRomans[romIdx++];
+        container.appendChild(buildKataPengantarPage(book, idData, kpLabel));
+        frontEntries.push({ title: 'KATA PENGANTAR', page: kpLabel });
+        pageCount++;
+    }
+
+    var tocPlaceholder = null;
+    var tocRomanLabel = '';
+    if (book.showDaftarIsi) {
+        tocRomanLabel = smallRomans[romIdx++];
+        tocPlaceholder = createDocPageShell({ footerText: tocRomanLabel });
+        container.appendChild(tocPlaceholder);
+        frontEntries.push({ title: 'DAFTAR ISI', page: tocRomanLabel });
+        pageCount++;
+    }
+
+    // 3. Isi BAB & Sub-BAB (Penomoran Halaman Angka 1, 2, 3...)
+    var runningHeaderHtml = book.showRunningHeader
+        ? '<span>' + escapeHtml((book.judul || '').trim().toUpperCase()) + '</span><span>No. ' + escapeHtml(nomor) + '</span>'
+        : '';
+
+    var bodyBlocks = buildBookBodyBlocks(book);
+    var bodyResult = paginateFlowBlocks(container, bodyBlocks, function (idx) {
+        return createDocPageShell({
+            runningHeaderHtml: runningHeaderHtml,
+            footerText: book.showRunningHeader ? String(idx + 1) : ''
+        });
+    });
+
+    pageCount += bodyResult.pages.length;
+
+    // 4. Isi Daftar Isi dengan Nomor Halaman Aktual hasil Paginasi
+    if (tocPlaceholder) {
+        var tocBody = tocPlaceholder.querySelector('.page-body');
+        var tocRows = '';
+        for (var f = 0; f < frontEntries.length; f++) {
+            tocRows += '<tr class="toc-row-bab"><td class="toc-title-cell">' + escapeHtml(frontEntries[f].title) + '</td><td class="toc-page-cell">' + escapeHtml(frontEntries[f].page) + '</td></tr>';
+        }
+        var chapters = book.chapters || [];
+        for (var i = 0; i < chapters.length; i++) {
+            var ch = chapters[i];
+            var babPage = bodyResult.anchorPageMap['bab-' + i] || 1;
+            tocRows += '<tr class="toc-row-bab"><td class="toc-title-cell">BAB ' + getRoman(i) + ' &nbsp; ' + escapeHtml((ch.judul || '').trim().toUpperCase()) + '</td><td class="toc-page-cell">' + babPage + '</td></tr>';
+
+            var subs = ch.subs || [];
+            for (var s = 0; s < subs.length; s++) {
+                var letter = String.fromCharCode(65 + (s % 26));
+                var subPage = bodyResult.anchorPageMap['sub-' + i + '-' + s] || babPage;
+                tocRows += '<tr class="toc-row-sub"><td class="toc-title-cell">' + letter + '. ' + escapeHtml((subs[s].judul || '').trim()) + '</td><td class="toc-page-cell">' + subPage + '</td></tr>';
+            }
+        }
+        tocBody.innerHTML =
+            '<div class="front-section-title">DAFTAR ISI</div>' +
+            '<table class="toc-table"><tbody>' + tocRows + '</tbody></table>';
+    }
+
+    return pageCount;
+}
+
+// ==========================================================================
+// RENDER UTAMA PREVIEW
 // ==========================================================================
 
 function updatePreview() {
-    var data = getFormData();
     var container = document.getElementById('previewAreaContainer');
     container.innerHTML = '';
+    var idData = getIdentityData();
 
-    var pageRanges = computeDynamicPageRanges(container, data);
-    var flowPagesCount = pageRanges.length;
-
-    for (var pageIdx = 0; pageIdx < flowPagesCount; pageIdx++) {
-        var range = pageRanges[pageIdx];
-        var startIdx = range.start;
-        var endIdx = startIdx + range.count;
-        var isFullFlowPage = (pageIdx < flowPagesCount - 1);
-
-        var pageDiv = document.createElement('div');
-        pageDiv.className = 'a4-page' + (isFullFlowPage ? ' page-full' : ' page-last');
-        pageDiv.setAttribute('data-page-idx', pageIdx);
-        pageDiv.setAttribute('data-start-idx', startIdx);
-        pageDiv.setAttribute('data-end-idx', endIdx);
-        pageDiv.setAttribute('data-has-flow', '1');
-
-        var headerHtml = (pageIdx === 0) ? buildHeaderPageOne(data) : '';
-        var rowsHtml = '';
-
-        // Off-page connector MASUK di bagian atas halaman lanjutan (Halaman 2+)
-        if (pageIdx > 0 && startIdx > 0) {
-            var incomingSym = getConnectorSymbolText(pageIdx - 1);
-            var prevStepPelaksana = stepsList[startIdx - 1].pelaksana;
-            rowsHtml += buildConnectorRowHtml(prevStepPelaksana, incomingSym, 'offpage-in-' + pageIdx);
-        }
-
-        // Baris langkah-langkah utama
-        for (var idx = startIdx; idx < endIdx; idx++) {
-            rowsHtml += buildStepRowHtml(idx, stepsList[idx], true);
-        }
-
-        // Off-page connector KELUAR di bagian bawah halaman penuh
-        if (isFullFlowPage && endIdx > startIdx) {
-            var outgoingSym = getConnectorSymbolText(pageIdx);
-            var lastStepPelaksana = stepsList[endIdx - 1].pelaksana;
-            rowsHtml += buildConnectorRowHtml(lastStepPelaksana, outgoingSym, 'offpage-out-' + pageIdx);
-        }
-
-        pageDiv.innerHTML =
-            '<div class="page-body">' +
-                headerHtml +
-                '<div class="sop-table-wrap">' +
-                    '<table class="sop-table" id="table-page-' + pageIdx + '">' +
-                        buildTableHeadHtml() +
-                        '<tbody>' + rowsHtml + '</tbody>' +
-                    '</table>' +
-                '</div>' +
-            '</div>';
-
-        container.appendChild(pageDiv);
-
-        if (isFullFlowPage) {
-            balanceFullPageTableHeight(pageDiv);
-        } else {
-            stabilizeLastPageRowHeights(pageDiv);
-        }
-    }
-
-    // Sisipkan Tabel Lembar Historis jika dipilih "Ya"
-    totalPages = flowPagesCount;
-    if (showHistoris) {
-        var lastFlowPage = container.lastElementChild;
-        if (lastFlowPage) {
-            var lastBody = lastFlowPage.querySelector('.page-body');
-            var maxH = getPageMaxContentHeight(lastFlowPage);
-            lastBody.insertAdjacentHTML('beforeend', buildHistorisTableHtml(false));
-
-            if (lastBody.offsetHeight > maxH) {
-                var appended = lastBody.querySelector('.historis-section');
-                if (appended) appended.remove();
-
-                var histPage = document.createElement('div');
-                histPage.className = 'a4-page page-last';
-                histPage.setAttribute('data-page-idx', flowPagesCount);
-                histPage.setAttribute('data-has-flow', '0');
-                histPage.innerHTML = '<div class="page-body">' + buildHistorisTableHtml(true) + '</div>';
-                container.appendChild(histPage);
-                totalPages = flowPagesCount + 1;
-            }
-        }
+    if (currentDocMode === 'sk') {
+        totalRenderedPages = renderSKPreview(container, idData);
+    } else {
+        totalRenderedPages = renderBookPreview(container, getActiveBook(), idData);
     }
 
     var badgeEl = document.getElementById('pageSummaryBadge');
     if (badgeEl) {
-        badgeEl.innerHTML = '<i class="fa-solid fa-layer-group"></i> ' + totalPages +
-            ' Hal. (' + PAPER_MODES[currentPaperMode].label + ' • Arial ' + currentFontSize + ' pt)';
+        var modeTitle = currentDocMode === 'sk' ? 'SK' : (currentDocMode === 'pedoman' ? 'Pedoman' : 'Panduan');
+        var fontInfo = FONT_FAMILIES[currentFontFamily].label + ' ' + currentFontSize + 'pt';
+        badgeEl.innerHTML = '<i class="fa-solid fa-layer-group"></i> ' + totalRenderedPages +
+            ' Hal. (' + modeTitle + ' • ' + PAPER_MODES[currentPaperMode].label + ' • ' + fontInfo + ')';
     }
-
-    requestAnimationFrame(drawConnectors);
 }
 
 // ==========================================================================
-// MESIN PANAH SVG PRESISI TERTAMBAT KE .sop-table-wrap (ANTI-DRIFT CETAK)
+// SIMPAN & UPLOAD CSV (SELURUH MODE SK / PEDOMAN / PANDUAN)
 // ==========================================================================
 
-function drawConnectors() {
-    var oldSvgs = document.querySelectorAll('.connectorSvgOverlay');
-    for (var o = 0; o < oldSvgs.length; o++) {
-        oldSvgs[o].remove();
+function csvEscape(val) {
+    var s = String(val === undefined || val === null ? '' : val);
+    if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+}
+
+function csvRow(cols) {
+    return cols.map(csvEscape).join(',');
+}
+
+function parseCSV(text) {
+    if (!text) return [];
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    var rows = [], row = [], cur = '', inQuotes = false;
+
+    for (var i = 0; i < text.length; i++) {
+        var ch = text[i], next = text[i + 1];
+        if (inQuotes) {
+            if (ch === '"' && next === '"') { cur += '"'; i++; }
+            else if (ch === '"') { inQuotes = false; }
+            else { cur += ch; }
+        } else {
+            if (ch === '"') { inQuotes = true; }
+            else if (ch === ',') { row.push(cur); cur = ''; }
+            else if (ch === '\r' && next === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; i++; }
+            else if (ch === '\n' || ch === '\r') { row.push(cur); rows.push(row); row = []; cur = ''; }
+            else { cur += ch; }
+        }
+    }
+    if (cur.length > 0 || row.length > 0) { row.push(cur); rows.push(row); }
+    return rows;
+}
+
+function sanitizeFilename(name) {
+    return name.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+}
+
+function saveToCSV() {
+    var lines = [];
+    lines.push(csvRow(['TIPE', 'F1', 'F2', 'F3', 'F4', 'F5']));
+
+    var metaPairs = [
+        ['app', 'DokumenAkreditasiBuilderPro_v1'],
+        ['docMode', currentDocMode],
+        ['paperMode', currentPaperMode],
+        ['fontFamily', currentFontFamily],
+        ['fontSize', String(currentFontSize)],
+        ['cfgPemda', document.getElementById('cfgPemda').value],
+        ['cfgDinas', document.getElementById('cfgDinas').value],
+        ['cfgPuskesmas', document.getElementById('cfgPuskesmas').value],
+        ['cfgAlamat1', document.getElementById('cfgAlamat1').value],
+        ['cfgAlamat2', document.getElementById('cfgAlamat2').value],
+        ['cfgKota', document.getElementById('cfgKota').value],
+        ['cfgNamaSK', document.getElementById('cfgNamaSK').value],
+        ['cfgKaPuskesmas', document.getElementById('cfgKaPuskesmas').value],
+        ['cfgNipKa', document.getElementById('cfgNipKa').value]
+    ];
+
+    for (var m = 0; m < metaPairs.length; m++) {
+        lines.push(csvRow(['META', metaPairs[m][0], metaPairs[m][1]]));
     }
 
-    var pages = document.querySelectorAll('.a4-page[data-has-flow="1"]');
-    var svgNS = 'http://www.w3.org/2000/svg';
+    var filenameBase = '';
 
-    for (var p = 0; p < pages.length; p++) {
-        var pageDiv = pages[p];
-        var tableWrap = pageDiv.querySelector('.sop-table-wrap');
-        if (!tableWrap) continue;
-
-        var wrapRect = tableWrap.getBoundingClientRect();
-        if (wrapRect.width === 0 || wrapRect.height === 0) continue;
-
-        var startIdx = parseInt(pageDiv.getAttribute('data-start-idx'), 10);
-        var endIdx = parseInt(pageDiv.getAttribute('data-end-idx'), 10);
-
-        var svg = document.createElementNS(svgNS, 'svg');
-        svg.setAttribute('class', 'connectorSvgOverlay');
-        svg.setAttribute('viewBox', '0 0 ' + wrapRect.width.toFixed(2) + ' ' + wrapRect.height.toFixed(2));
-        svg.setAttribute('preserveAspectRatio', 'none');
-
-        var defs = document.createElementNS(svgNS, 'defs');
-        var marker = document.createElementNS(svgNS, 'marker');
-        marker.setAttribute('id', 'arrowhead-' + p);
-        marker.setAttribute('markerWidth', '7');
-        marker.setAttribute('markerHeight', '7');
-        marker.setAttribute('refX', '6.5');
-        marker.setAttribute('refY', '3.5');
-        marker.setAttribute('orient', 'auto');
-        marker.setAttribute('markerUnits', 'userSpaceOnUse');
-
-        var markerPath = document.createElementNS(svgNS, 'path');
-        markerPath.setAttribute('d', 'M0,0.5 L6.5,3.5 L0,6.5 Z');
-        markerPath.setAttribute('fill', '#000000');
-        marker.appendChild(markerPath);
-        defs.appendChild(marker);
-        svg.appendChild(defs);
-
-        var usedVerticalLanes = [];
-        var usedHorizontalLanes = [];
-        var placedLabelBoxes = [];
-        var allShapeBoxes = [];
-        var usedEntryCounts = {};
-
-        function getBox(el) {
-            var r = el.getBoundingClientRect();
-            var td = el.closest('td');
-            var tdRect = td ? td.getBoundingClientRect() : r;
-            var inset = 1;
-            return {
-                id: el.id || '',
-                left: (r.left - wrapRect.left) + inset,
-                right: (r.right - wrapRect.left) - inset,
-                top: (r.top - wrapRect.top) + inset,
-                bottom: (r.bottom - wrapRect.top) - inset,
-                cx: r.left + r.width / 2 - wrapRect.left,
-                cy: r.top + r.height / 2 - wrapRect.top,
-                w: r.width - inset * 2,
-                h: r.height - inset * 2,
-                tdLeft: tdRect.left - wrapRect.left,
-                tdRight: tdRect.right - wrapRect.left,
-                tdTop: tdRect.top - wrapRect.top,
-                tdBottom: tdRect.bottom - wrapRect.top
-            };
+    if (currentDocMode === 'sk') {
+        var skMeta = [
+            ['judul', skState.judul],
+            ['kodeDepan', skState.kodeDepan],
+            ['noUrut', skState.noUrut],
+            ['kodeUnit', skState.kodeUnit],
+            ['tahun', skState.tahun],
+            ['nomorLengkap', skState.nomorLengkap],
+            ['isManualNomor', skState.isManualNomor ? '1' : '0'],
+            ['tanggal', skState.tanggal],
+            ['showKop', skState.showKop ? '1' : '0'],
+            ['showRahmat', skState.showRahmat ? '1' : '0'],
+            ['nomorColon', skState.nomorColon ? '1' : '0'],
+            ['showLampiran', skState.showLampiran ? '1' : '0'],
+            ['lampJudul', skState.lampiran.judul],
+            ['lampIntro', skState.lampiran.intro],
+            ['lampCols', (skState.lampiran.cols || []).join('|')],
+            ['lampOutro', skState.lampiran.outro]
+        ];
+        for (var sm = 0; sm < skMeta.length; sm++) lines.push(csvRow(['SK_META', skMeta[sm][0], skMeta[sm][1]]));
+        for (var a = 0; a < skState.menimbang.length; a++) lines.push(csvRow(['SK_MENIMBANG', skState.menimbang[a]]));
+        for (var b = 0; b < skState.mengingat.length; b++) lines.push(csvRow(['SK_MENGINGAT', skState.mengingat[b]]));
+        for (var c = 0; c < skState.memperhatikan.length; c++) lines.push(csvRow(['SK_MEMPERHATIKAN', skState.memperhatikan[c]]));
+        for (var d = 0; d < skState.diktum.length; d++) lines.push(csvRow(['SK_DIKTUM', skState.diktum[d]]));
+        for (var e = 0; e < skState.tembusan.length; e++) lines.push(csvRow(['SK_TEMBUSAN', skState.tembusan[e]]));
+        for (var r = 0; r < skState.lampiran.rows.length; r++) {
+            lines.push(csvRow(['SK_LAMP_ROW', JSON.stringify(skState.lampiran.rows[r])]));
         }
+        filenameBase = 'SK - ' + (skState.judul || getTodayISO());
+    } else {
+        var bk = getActiveBook();
+        var bkMeta = [
+            ['judul', bk.judul],
+            ['subjudul', bk.subjudul],
+            ['kodeDepan', bk.kodeDepan],
+            ['noUrut', bk.noUrut],
+            ['kodeUnit', bk.kodeUnit],
+            ['tahun', bk.tahun],
+            ['nomorLengkap', bk.nomorLengkap],
+            ['isManualNomor', bk.isManualNomor ? '1' : '0'],
+            ['penyusun', bk.penyusun],
+            ['tahunCover', bk.tahunCover],
+            ['tanggal', bk.tanggal],
+            ['showPengesahan', bk.showPengesahan ? '1' : '0'],
+            ['showKataPengantar', bk.showKataPengantar ? '1' : '0'],
+            ['showDaftarIsi', bk.showDaftarIsi ? '1' : '0'],
+            ['babNewPage', bk.babNewPage ? '1' : '0'],
+            ['showRunningHeader', bk.showRunningHeader ? '1' : '0'],
+            ['jabatanPenyusun', bk.jabatanPenyusun],
+            ['namaPenyusun', bk.namaPenyusun],
+            ['nipPenyusun', bk.nipPenyusun],
+            ['kataPengantar', bk.kataPengantar]
+        ];
+        for (var bm = 0; bm < bkMeta.length; bm++) lines.push(csvRow(['BOOK_META', bkMeta[bm][0], bkMeta[bm][1]]));
 
-        var pageShapes = tableWrap.querySelectorAll('.flow-svg');
-        for (var ps = 0; ps < pageShapes.length; ps++) {
-            var sb = getBox(pageShapes[ps]);
-            allShapeBoxes.push({
-                left: sb.left - 3,
-                right: sb.right + 3,
-                top: sb.top - 3,
-                bottom: sb.bottom + 3
-            });
-        }
-
-        function intervalsOverlap(a1, a2, b1, b2, pad) {
-            var minA = Math.min(a1, a2) - pad;
-            var maxA = Math.max(a1, a2) + pad;
-            var minB = Math.min(b1, b2);
-            var maxB = Math.max(b1, b2);
-            return maxA >= minB && maxB >= minA;
-        }
-
-        function allocateVerticalX(preferredX, y1, y2, stepDir) {
-            var x = preferredX;
-            var dir = stepDir >= 0 ? 1 : -1;
-            for (var attempt = 0; attempt < 20; attempt++) {
-                var clash = false;
-                for (var u = 0; u < usedVerticalLanes.length; u++) {
-                    var lane = usedVerticalLanes[u];
-                    if (Math.abs(lane.x - x) < 6.5 && intervalsOverlap(y1, y2, lane.y1, lane.y2, 4)) {
-                        clash = true;
-                        break;
-                    }
-                }
-                if (!clash) break;
-                x += dir * 7;
-                if (x < 6 || x > wrapRect.width - 6) {
-                    dir = -dir;
-                    x = preferredX + dir * 7 * (attempt + 1);
-                }
-            }
-            return x;
-        }
-
-        function allocateHorizontalY(preferredY, x1, x2, stepDir) {
-            var y = preferredY;
-            var dir = stepDir >= 0 ? 1 : -1;
-            for (var attempt = 0; attempt < 14; attempt++) {
-                var clash = false;
-                for (var u = 0; u < usedHorizontalLanes.length; u++) {
-                    var lane = usedHorizontalLanes[u];
-                    if (Math.abs(lane.y - y) < 6 && intervalsOverlap(x1, x2, lane.x1, lane.x2, 4)) {
-                        clash = true;
-                        break;
-                    }
-                }
-                if (!clash) break;
-                y += dir * 6;
-            }
-            return y;
-        }
-
-        function registerPolylineLanes(pts) {
-            for (var i = 0; i < pts.length - 1; i++) {
-                var p1 = pts[i];
-                var p2 = pts[i + 1];
-                if (Math.abs(p1.x - p2.x) < 1.2 && Math.abs(p1.y - p2.y) > 2) {
-                    usedVerticalLanes.push({ x: p1.x, y1: Math.min(p1.y, p2.y), y2: Math.max(p1.y, p2.y) });
-                } else if (Math.abs(p1.y - p2.y) < 1.2 && Math.abs(p1.x - p2.x) > 2) {
-                    usedHorizontalLanes.push({ y: p1.y, x1: Math.min(p1.x, p2.x), x2: Math.max(p1.x, p2.x) });
-                }
+        for (var chIdx = 0; chIdx < bk.chapters.length; chIdx++) {
+            var ch = bk.chapters[chIdx];
+            lines.push(csvRow(['BOOK_BAB', String(chIdx), ch.judul || '', ch.intro || '']));
+            var subs = ch.subs || [];
+            for (var sIdx = 0; sIdx < subs.length; sIdx++) {
+                lines.push(csvRow(['BOOK_SUB', String(chIdx), subs[sIdx].judul || '', subs[sIdx].isi || '']));
             }
         }
-
-        function boxesOverlap(a, b) {
-            return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
-        }
-
-        function computeLabelBox(textStr, x, y, anchor) {
-            var estW = Math.max(14, textStr.length * 4.9 + 5);
-            var estH = 10.5;
-            var left = x;
-            if (anchor === 'end') left = x - estW;
-            else if (anchor === 'middle') left = x - estW / 2;
-            return {
-                left: left,
-                right: left + estW,
-                top: y - estH + 2,
-                bottom: y + 2
-            };
-        }
-
-        function placeSmartLabel(textStr, pts, preferEnd) {
-            if (!textStr || pts.length < 2) return;
-
-            var s0 = pts[0], s1 = pts[1];
-            var startCands = [];
-            if (Math.abs(s0.x - s1.x) < 1.5) {
-                var sy = s0.y + Math.min(13, Math.max(9, Math.abs(s1.y - s0.y) * 0.42)) * (s1.y >= s0.y ? 1 : -1);
-                startCands.push({ x: s0.x + 5, y: sy, anchor: 'start' });
-                startCands.push({ x: s0.x - 5, y: sy, anchor: 'end' });
-            } else {
-                var goR = s1.x >= s0.x;
-                startCands.push({ x: s0.x + (goR ? 5 : -5), y: s0.y - 4, anchor: goR ? 'start' : 'end' });
-                startCands.push({ x: s0.x + (goR ? 5 : -5), y: s0.y + 11, anchor: goR ? 'start' : 'end' });
-            }
-
-            var e0 = pts[pts.length - 2], e1 = pts[pts.length - 1];
-            var endCands = [];
-            if (Math.abs(e0.x - e1.x) < 1.5) {
-                var ey = e1.y - (e1.y >= e0.y ? 7 : -12);
-                endCands.push({ x: e1.x + 5, y: ey, anchor: 'start' });
-                endCands.push({ x: e1.x - 5, y: ey, anchor: 'end' });
-            } else {
-                var enterFromRight = e0.x > e1.x;
-                var ex = enterFromRight ? (e1.x + 7) : (e1.x - 7);
-                endCands.push({ x: ex, y: e1.y - 4, anchor: enterFromRight ? 'start' : 'end' });
-                endCands.push({ x: ex, y: e1.y + 11, anchor: enterFromRight ? 'start' : 'end' });
-            }
-
-            var midCands = [];
-            if (pts.length >= 3) {
-                var m0 = pts[1], m1 = pts[2];
-                var mx = (m0.x + m1.x) / 2;
-                var my = (m0.y + m1.y) / 2;
-                if (Math.abs(m0.x - m1.x) < 1.5) {
-                    midCands.push({ x: mx + 5, y: my, anchor: 'start' });
-                    midCands.push({ x: mx - 5, y: my, anchor: 'end' });
-                } else {
-                    midCands.push({ x: mx, y: my - 4, anchor: 'middle' });
-                    midCands.push({ x: mx, y: my + 11, anchor: 'middle' });
-                }
-            }
-
-            var candidates = preferEnd
-                ? endCands.concat(midCands, startCands)
-                : startCands.concat(midCands, endCands);
-
-            var best = candidates[0];
-            var bestScore = 999999;
-
-            for (var c = 0; c < candidates.length; c++) {
-                var cand = { x: candidates[c].x, y: candidates[c].y, anchor: candidates[c].anchor };
-                var box = computeLabelBox(textStr, cand.x, cand.y, cand.anchor);
-
-                if (box.left < 4) {
-                    cand.x += (4 - box.left);
-                    box = computeLabelBox(textStr, cand.x, cand.y, cand.anchor);
-                }
-                if (box.right > wrapRect.width - 4) {
-                    cand.x -= (box.right - (wrapRect.width - 4));
-                    box = computeLabelBox(textStr, cand.x, cand.y, cand.anchor);
-                }
-
-                var score = c * 0.1;
-                for (var lb = 0; lb < placedLabelBoxes.length; lb++) {
-                    if (boxesOverlap(box, placedLabelBoxes[lb])) score += 120;
-                }
-                for (var sbIdx = 0; sbIdx < allShapeBoxes.length; sbIdx++) {
-                    if (boxesOverlap(box, allShapeBoxes[sbIdx])) score += 60;
-                }
-
-                if (score < bestScore) {
-                    bestScore = score;
-                    best = cand;
-                    best._box = box;
-                }
-                if (score < 1) break;
-            }
-
-            var finalBox = best._box || computeLabelBox(textStr, best.x, best.y, best.anchor);
-            placedLabelBoxes.push({
-                left: finalBox.left - 3,
-                right: finalBox.right + 3,
-                top: finalBox.top - 2,
-                bottom: finalBox.bottom + 2
-            });
-
-            var txt = document.createElementNS(svgNS, 'text');
-            txt.textContent = textStr;
-            txt.setAttribute('x', best.x.toFixed(1));
-            txt.setAttribute('y', best.y.toFixed(1));
-            txt.setAttribute('text-anchor', best.anchor || 'start');
-            txt.setAttribute('font-size', '7.8pt');
-            txt.setAttribute('font-family', 'Arial, Helvetica, sans-serif');
-            txt.setAttribute('font-weight', 'bold');
-            txt.setAttribute('fill', '#000000');
-            txt.setAttribute('stroke', '#ffffff');
-            txt.setAttribute('stroke-width', '3.4');
-            txt.setAttribute('paint-order', 'stroke');
-            svg.appendChild(txt);
-        }
-
-        function claimEntryOffset(nodeId, side) {
-            var key = nodeId + ':' + side;
-            var count = usedEntryCounts[key] || 0;
-            usedEntryCounts[key] = count + 1;
-            if (count === 0) return 0;
-            var mag = Math.min(5, Math.ceil(count / 2) * 3.5);
-            return (count % 2 === 1 ? 1 : -1) * mag;
-        }
-
-        function connectElements(el1, el2, opts) {
-            if (!el1 || !el2) return;
-            opts = opts || {};
-
-            var b1 = getBox(el1);
-            var b2 = getBox(el2);
-            var sameCol = Math.abs(b1.cx - b2.cx) < 2.5;
-            var isBackward = b2.cy <= b1.cy;
-            var isAdjacent = !!opts.isAdjacent;
-            var labelText = opts.label || '';
-            var preferEndLabel = !!opts.preferEndLabel;
-            var forceExitPort = opts.exitPort || '';
-
-            var pts = [];
-
-            if (!isBackward) {
-                if (sameCol && isAdjacent && (!forceExitPort || forceExitPort === 'bottom')) {
-                    pts = [
-                        { x: b1.cx, y: b1.bottom },
-                        { x: b2.cx, y: b2.top }
-                    ];
-                } else if (!sameCol && isAdjacent && forceExitPort === 'bottom') {
-                    var gapMidY = allocateHorizontalY((b1.bottom + b2.top) / 2, b1.cx, b2.cx, 1);
-                    var targetX = b2.cx + claimEntryOffset(b2.id, 'top');
-                    pts = [
-                        { x: b1.cx, y: b1.bottom },
-                        { x: b1.cx, y: gapMidY },
-                        { x: targetX, y: gapMidY },
-                        { x: targetX, y: b2.top }
-                    ];
-                } else if (!sameCol && isAdjacent && (forceExitPort === 'right' || forceExitPort === 'left' || !forceExitPort)) {
-                    var goRight = (forceExitPort === 'right') || (!forceExitPort && b2.cx > b1.cx);
-                    var startX = goRight ? b1.right : b1.left;
-                    var enterX = b2.cx + claimEntryOffset(b2.id, 'top');
-
-                    if ((goRight && enterX < startX + 4) || (!goRight && enterX > startX - 4)) {
-                        var turnX = allocateVerticalX(goRight ? b1.right + 11 : b1.left - 11, b1.cy, b2.top, goRight ? 1 : -1);
-                        var midTurnY = allocateHorizontalY((b1.bottom + b2.top) / 2, turnX, enterX, 1);
-                        pts = [
-                            { x: startX, y: b1.cy },
-                            { x: turnX, y: b1.cy },
-                            { x: turnX, y: midTurnY },
-                            { x: enterX, y: midTurnY },
-                            { x: enterX, y: b2.top }
-                        ];
-                    } else {
-                        var exitY = allocateHorizontalY(b1.cy, startX, enterX, 1);
-                        if (Math.abs(exitY - b1.cy) < 0.8) {
-                            pts = [
-                                { x: startX, y: b1.cy },
-                                { x: enterX, y: b1.cy },
-                                { x: enterX, y: b2.top }
-                            ];
-                        } else {
-                            var stubX = goRight ? (startX + 6) : (startX - 6);
-                            pts = [
-                                { x: startX, y: b1.cy },
-                                { x: stubX, y: b1.cy },
-                                { x: stubX, y: exitY },
-                                { x: enterX, y: exitY },
-                                { x: enterX, y: b2.top }
-                            ];
-                        }
-                    }
-                } else if (sameCol && !isAdjacent) {
-                    var useRight = (forceExitPort === 'right');
-                    if (useRight) {
-                        var prefRX = Math.min(b1.tdRight - 4, b1.right + 11);
-                        if (prefRX <= b1.right + 4) prefRX = b1.right + 10;
-                        var rx = allocateVerticalX(prefRX, b1.cy, b2.cy, 1);
-                        var eyR = b2.cy + claimEntryOffset(b2.id, 'right');
-                        pts = [
-                            { x: b1.right, y: b1.cy },
-                            { x: rx, y: b1.cy },
-                            { x: rx, y: eyR },
-                            { x: b2.right, y: eyR }
-                        ];
-                    } else {
-                        var prefLX = Math.max(b1.tdLeft + 4, b1.left - 11);
-                        if (prefLX >= b1.left - 4) prefLX = b1.left - 10;
-                        var lx = allocateVerticalX(prefLX, b1.cy, b2.cy, -1);
-                        var eyL = b2.cy + claimEntryOffset(b2.id, 'left');
-                        pts = [
-                            { x: b1.left, y: b1.cy },
-                            { x: lx, y: b1.cy },
-                            { x: lx, y: eyL },
-                            { x: b2.left, y: eyL }
-                        ];
-                    }
-                } else {
-                    var toRight = b2.cx > b1.cx;
-                    if (forceExitPort === 'bottom') {
-                        var dropY = allocateHorizontalY(b1.bottom + 8, b1.cx, b2.cx, 1);
-                        var prefCorr = toRight ? Math.min(b2.left - 9, b2.tdLeft + 6) : Math.max(b2.right + 9, b2.tdRight - 6);
-                        var cxLane = allocateVerticalX(prefCorr, dropY, b2.cy, toRight ? -1 : 1);
-                        var tSideB = toRight ? 'left' : 'right';
-                        var ey = b2.cy + claimEntryOffset(b2.id, tSideB);
-                        pts = [
-                            { x: b1.cx, y: b1.bottom },
-                            { x: b1.cx, y: dropY },
-                            { x: cxLane, y: dropY },
-                            { x: cxLane, y: ey },
-                            { x: toRight ? b2.left : b2.right, y: ey }
-                        ];
-                    } else {
-                        var exitSideR = (forceExitPort === 'right') || (!forceExitPort && toRight);
-                        var sX = exitSideR ? b1.right : b1.left;
-                        var prefLane = toRight
-                            ? Math.min(b2.left - 9, b2.tdLeft + 6)
-                            : Math.max(b2.right + 9, b2.tdRight - 6);
-                        var vLane = allocateVerticalX(prefLane, b1.cy, b2.cy, toRight ? -1 : 1);
-                        var tSide = toRight ? 'left' : 'right';
-                        var tY = b2.cy + claimEntryOffset(b2.id, tSide);
-                        pts = [
-                            { x: sX, y: b1.cy },
-                            { x: vLane, y: b1.cy },
-                            { x: vLane, y: tY },
-                            { x: toRight ? b2.left : b2.right, y: tY }
-                        ];
-                    }
-                }
-            } else {
-                var useLeftBack = (forceExitPort === 'left') || (!forceExitPort && b2.cx < b1.cx - 3);
-                if (useLeftBack) {
-                    var minLeft = Math.min(b1.left, b2.left);
-                    var prefBackL = Math.max(Math.min(b1.tdLeft, b2.tdLeft) + 4, minLeft - 11);
-                    if (prefBackL >= minLeft - 4) prefBackL = minLeft - 10;
-                    var backLX = allocateVerticalX(prefBackL, b2.cy, b1.cy, -1);
-                    var enterLY = b2.cy + claimEntryOffset(b2.id, 'left');
-                    pts = [
-                        { x: b1.left, y: b1.cy },
-                        { x: backLX, y: b1.cy },
-                        { x: backLX, y: enterLY },
-                        { x: b2.left, y: enterLY }
-                    ];
-                } else if (sameCol || b2.cx <= b1.cx + 3) {
-                    var maxRight = Math.max(b1.right, b2.right);
-                    var prefBackR = Math.min(Math.max(b1.tdRight, b2.tdRight) - 4, maxRight + 11);
-                    if (prefBackR <= maxRight + 4) prefBackR = maxRight + 10;
-                    var backRX = allocateVerticalX(prefBackR, b2.cy, b1.cy, 1);
-                    var enterRY = b2.cy + claimEntryOffset(b2.id, 'right');
-                    pts = [
-                        { x: b1.right, y: b1.cy },
-                        { x: backRX, y: b1.cy },
-                        { x: backRX, y: enterRY },
-                        { x: b2.right, y: enterRY }
-                    ];
-                } else {
-                    var prefUpR = Math.min(b2.left - 9, b2.tdLeft + 6);
-                    var upRX = allocateVerticalX(prefUpR, b2.cy, b1.cy, -1);
-                    var enterUpY = b2.cy + claimEntryOffset(b2.id, 'left');
-                    pts = [
-                        { x: b1.right, y: b1.cy },
-                        { x: upRX, y: b1.cy },
-                        { x: upRX, y: enterUpY },
-                        { x: b2.left, y: enterUpY }
-                    ];
-                }
-            }
-
-            if (pts.length < 2) return;
-
-            registerPolylineLanes(pts);
-
-            var dParts = ['M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1)];
-            for (var k = 1; k < pts.length; k++) {
-                dParts.push('L ' + pts[k].x.toFixed(1) + ' ' + pts[k].y.toFixed(1));
-            }
-
-            var path = document.createElementNS(svgNS, 'path');
-            path.setAttribute('d', dParts.join(' '));
-            path.setAttribute('stroke', '#000000');
-            path.setAttribute('stroke-width', '1.15');
-            path.setAttribute('stroke-linejoin', 'miter');
-            path.setAttribute('fill', 'none');
-            path.setAttribute('marker-end', 'url(#arrowhead-' + p + ')');
-            svg.appendChild(path);
-
-            if (labelText) {
-                placeSmartLabel(labelText, pts, preferEndLabel);
-            }
-        }
-
-        function chooseDecisionPorts(curEl, el1, el2, isAdj1, isAdj2) {
-            var p1 = 'bottom';
-            var p2 = 'right';
-            if (!curEl) return { p1: p1, p2: p2 };
-
-            var bc = getBox(curEl);
-            var b1 = el1 ? getBox(el1) : null;
-            var b2 = el2 ? getBox(el2) : null;
-
-            function relPos(b) {
-                if (!b) return 'none';
-                var dx = b.cx - bc.cx;
-                var dy = b.cy - bc.cy;
-                if (Math.abs(dx) < 3) return dy > 0 ? 'down' : 'up';
-                if (dx > 0) return dy > 0 ? 'down-right' : 'up-right';
-                return dy > 0 ? 'down-left' : 'up-left';
-            }
-
-            var r1 = relPos(b1);
-            var r2 = relPos(b2);
-
-            if (r1 === 'down' && r2 === 'up') { p1 = 'bottom'; p2 = 'right'; }
-            else if (r1 === 'up' && r2 === 'down') { p1 = 'right'; p2 = 'bottom'; }
-            else if (r1 === 'down' && (r2 === 'down-right' || r2 === 'up-right')) { p1 = 'bottom'; p2 = 'right'; }
-            else if (r1 === 'down' && (r2 === 'down-left' || r2 === 'up-left')) { p1 = 'bottom'; p2 = 'left'; }
-            else if ((r1 === 'down-right' || r1 === 'up-right') && r2 === 'down') { p1 = 'right'; p2 = 'bottom'; }
-            else if ((r1 === 'down-left' || r1 === 'up-left') && r2 === 'down') { p1 = 'left'; p2 = 'bottom'; }
-            else if ((r1 === 'down-right' || r1 === 'up-right') && (r2 === 'down-left' || r2 === 'up-left')) { p1 = 'right'; p2 = 'left'; }
-            else if ((r1 === 'down-left' || r1 === 'up-left') && (r2 === 'down-right' || r2 === 'up-right')) { p1 = 'left'; p2 = 'right'; }
-            else if (r1 === 'down' && r2 === 'down') {
-                if (isAdj1) { p1 = 'bottom'; p2 = 'left'; }
-                else if (isAdj2) { p1 = 'left'; p2 = 'bottom'; }
-                else { p1 = 'left'; p2 = 'right'; }
-            }
-            else if (r1 === 'up' && r2 === 'up') { p1 = 'left'; p2 = 'right'; }
-            else if ((r1 === 'down-right' || r1 === 'up-right') && (r2 === 'down-right' || r2 === 'up-right')) {
-                p1 = isAdj1 ? 'right' : 'bottom';
-                p2 = (p1 === 'right') ? 'bottom' : 'right';
-            }
-            else if ((r1 === 'down-left' || r1 === 'up-left') && (r2 === 'down-left' || r2 === 'up-left')) {
-                p1 = isAdj1 ? 'left' : 'bottom';
-                p2 = (p1 === 'left') ? 'bottom' : 'left';
-            }
-            else {
-                if (r1 === 'down-left' || r1 === 'up-left') p1 = 'left';
-                else if (r1 === 'down-right' || r1 === 'up-right') p1 = 'right';
-                else p1 = 'bottom';
-
-                if (r2 === 'down-right' || r2 === 'up-right' || r2 === 'up') p2 = (p1 !== 'right') ? 'right' : 'left';
-                else if (r2 === 'down-left' || r2 === 'up-left') p2 = (p1 !== 'left') ? 'left' : 'right';
-                else p2 = (p1 !== 'bottom') ? 'bottom' : 'right';
-            }
-
-            if (p1 === p2) {
-                p2 = (p1 === 'bottom') ? 'right' : 'bottom';
-            }
-            return { p1: p1, p2: p2 };
-        }
-
-        // 1. Panah dari Off-Page Connector MASUK -> langkah pertama halaman ini
-        if (p > 0 && endIdx > startIdx) {
-            var inEl = document.getElementById('offpage-in-' + p);
-            var firstStepEl = document.getElementById('shape-' + startIdx);
-            connectElements(inEl, firstStepEl, { isAdjacent: true, exitPort: 'bottom' });
-        }
-
-        // 2. Panah antar langkah pada halaman ini
-        for (var i = startIdx; i < endIdx; i++) {
-            var s = stepsList[i];
-            var curEl = document.getElementById('shape-' + i);
-            if (!curEl) continue;
-
-            if (s.jenis === 'end') {
-                continue;
-            }
-
-            if (s.jenis === 'decision') {
-                var t1 = (s.target1 !== undefined && s.target1 !== '' && !isNaN(s.target1))
-                    ? parseInt(s.target1, 10) - 1
-                    : (i + 1);
-                var lbl1 = (s.q1 && s.q1.trim()) ? s.q1.trim() : 'Ya';
-
-                var t2 = (s.target2 !== undefined && s.target2 !== '' && !isNaN(s.target2))
-                    ? parseInt(s.target2, 10) - 1
-                    : Math.max(0, i - 1);
-                var lbl2 = (s.q2 && s.q2.trim()) ? s.q2.trim() : 'Tidak';
-
-                var el1 = null;
-                if (t1 >= startIdx && t1 < endIdx && t1 !== i) {
-                    el1 = document.getElementById('shape-' + t1);
-                } else if (i === endIdx - 1 && t1 >= endIdx && p < pages.length - 1) {
-                    el1 = document.getElementById('offpage-out-' + p);
-                }
-
-                var el2 = null;
-                if (t2 >= startIdx && t2 < endIdx && t2 !== i) {
-                    el2 = document.getElementById('shape-' + t2);
-                } else if (i === endIdx - 1 && t2 >= endIdx && p < pages.length - 1) {
-                    el2 = document.getElementById('offpage-out-' + p);
-                }
-
-                var isAdj1 = (t1 === i + 1) || (el1 && el1.id === 'offpage-out-' + p);
-                var isAdj2 = (t2 === i + 1) || (el2 && el2.id === 'offpage-out-' + p);
-                var ports = chooseDecisionPorts(curEl, el1, el2, isAdj1, isAdj2);
-
-                if (el1) {
-                    connectElements(curEl, el1, {
-                        isAdjacent: isAdj1,
-                        label: lbl1,
-                        exitPort: ports.p1,
-                        preferEndLabel: false
-                    });
-                }
-
-                if (el2) {
-                    connectElements(curEl, el2, {
-                        isAdjacent: isAdj2,
-                        label: lbl2,
-                        exitPort: ports.p2,
-                        preferEndLabel: true
-                    });
-                }
-            } else {
-                var nextIdx = i + 1;
-                if (s.jenis === 'process' && s.nextTarget !== undefined && String(s.nextTarget).trim() !== '' && !isNaN(s.nextTarget)) {
-                    nextIdx = parseInt(s.nextTarget, 10) - 1;
-                }
-
-                if (nextIdx >= startIdx && nextIdx < endIdx && nextIdx !== i) {
-                    connectElements(curEl, document.getElementById('shape-' + nextIdx), {
-                        isAdjacent: (nextIdx === i + 1)
-                    });
-                } else if (i === endIdx - 1 && nextIdx >= endIdx && p < pages.length - 1) {
-                    connectElements(curEl, document.getElementById('offpage-out-' + p), {
-                        isAdjacent: true,
-                        exitPort: 'bottom'
-                    });
-                }
-            }
-        }
-
-        tableWrap.appendChild(svg);
+        filenameBase = bk.docKind + ' - ' + (bk.judul || getTodayISO());
     }
+
+    var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = sanitizeFilename(filenameBase) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+}
+
+function uploadFromCSV(event) {
+    var file = event.target.files && event.target.files[0];
+    if (!file) return;
+
+    var reader = new FileReader();
+    reader.onload = function (e) {
+        try {
+            var rows = parseCSV(e.target.result);
+            if (!rows || rows.length < 2) {
+                alert('Berkas CSV kosong atau format tidak dikenali.');
+                return;
+            }
+
+            var meta = {}, skMeta = {}, bkMeta = {};
+            var menimbang = [], mengingat = [], memperhatikan = [], diktum = [], tembusan = [], lampRows = [];
+            var babMap = {};
+            var babOrder = [];
+            var valid = false;
+
+            for (var r = 0; r < rows.length; r++) {
+                var c = rows[r];
+                var tipe = (c[0] || '').trim().toUpperCase();
+                if (tipe === 'META' && c[1]) { meta[c[1]] = c[2] !== undefined ? c[2] : ''; valid = true; }
+                else if (tipe === 'SK_META' && c[1]) { skMeta[c[1]] = c[2] !== undefined ? c[2] : ''; valid = true; }
+                else if (tipe === 'SK_MENIMBANG') { menimbang.push(c[1] || ''); valid = true; }
+                else if (tipe === 'SK_MENGINGAT') { mengingat.push(c[1] || ''); valid = true; }
+                else if (tipe === 'SK_MEMPERHATIKAN') { memperhatikan.push(c[1] || ''); valid = true; }
+                else if (tipe === 'SK_DIKTUM') { diktum.push(c[1] || ''); valid = true; }
+                else if (tipe === 'SK_TEMBUSAN') { tembusan.push(c[1] || ''); valid = true; }
+                else if (tipe === 'SK_LAMP_ROW' && c[1]) {
+                    try { lampRows.push(JSON.parse(c[1])); } catch (ex) {}
+                    valid = true;
+                }
+                else if (tipe === 'BOOK_META' && c[1]) { bkMeta[c[1]] = c[2] !== undefined ? c[2] : ''; valid = true; }
+                else if (tipe === 'BOOK_BAB') {
+                    var key = c[1] || String(babOrder.length);
+                    babMap[key] = { judul: c[2] || '', intro: c[3] || '', subs: [] };
+                    babOrder.push(key);
+                    valid = true;
+                }
+                else if (tipe === 'BOOK_SUB') {
+                    var parentKey = c[1];
+                    if (babMap[parentKey]) {
+                        babMap[parentKey].subs.push({ judul: c[2] || '', isi: c[3] || '' });
+                    }
+                    valid = true;
+                }
+            }
+
+            if (!valid) {
+                alert('Berkas CSV bukan format ekspor Dokumen Akreditasi Builder Pro.');
+                return;
+            }
+
+            var idFields = ['cfgPemda', 'cfgDinas', 'cfgPuskesmas', 'cfgAlamat1', 'cfgAlamat2', 'cfgKota', 'cfgNamaSK', 'cfgKaPuskesmas', 'cfgNipKa'];
+            for (var i = 0; i < idFields.length; i++) {
+                if (meta[idFields[i]] !== undefined) {
+                    var el = document.getElementById(idFields[i]);
+                    if (el) el.value = meta[idFields[i]];
+                }
+            }
+
+            if (meta.docMode === 'sk' || meta.docMode === 'pedoman' || meta.docMode === 'panduan') {
+                currentDocMode = meta.docMode;
+            }
+            if (meta.paperMode && PAPER_MODES[meta.paperMode]) {
+                currentPaperMode = meta.paperMode;
+                applyPaperModeStyles(currentPaperMode);
+                var pBtns = document.querySelectorAll('.paper-btn');
+                for (var pb = 0; pb < pBtns.length; pb++) {
+                    pBtns[pb].classList.toggle('active', pBtns[pb].getAttribute('data-mode') === currentPaperMode);
+                }
+            }
+            if (meta.fontFamily && FONT_FAMILIES[meta.fontFamily]) currentFontFamily = meta.fontFamily;
+            if (meta.fontSize) currentFontSize = parseInt(meta.fontSize, 10) || 12;
+            applyFontStyles();
+
+            var docBtns = document.querySelectorAll('.doc-btn');
+            for (var db = 0; db < docBtns.length; db++) {
+                docBtns[db].classList.toggle('active', docBtns[db].getAttribute('data-doc') === currentDocMode);
+            }
+
+            if (currentDocMode === 'sk') {
+                skState.judul = skMeta.judul || '';
+                skState.kodeDepan = skMeta.kodeDepan || '188';
+                skState.noUrut = skMeta.noUrut || '001';
+                skState.kodeUnit = skMeta.kodeUnit || '430.9.3.15';
+                skState.tahun = skMeta.tahun || getDefaultYear();
+                skState.isManualNomor = (skMeta.isManualNomor === '1');
+                skState.nomorLengkap = skMeta.nomorLengkap || assembleNomor(skState.kodeDepan, skState.noUrut, skState.kodeUnit, skState.tahun);
+                skState.tanggal = skMeta.tanggal || getTodayISO();
+                skState.showKop = (skMeta.showKop !== '0');
+                skState.showRahmat = (skMeta.showRahmat !== '0');
+                skState.nomorColon = (skMeta.nomorColon === '1');
+                skState.showLampiran = (skMeta.showLampiran === '1');
+                skState.menimbang = menimbang;
+                skState.mengingat = mengingat;
+                skState.memperhatikan = memperhatikan;
+                skState.diktum = diktum;
+                skState.tembusan = tembusan;
+                skState.lampiran = {
+                    judul: skMeta.lampJudul || '',
+                    intro: skMeta.lampIntro || '',
+                    cols: skMeta.lampCols ? skMeta.lampCols.split('|').filter(Boolean) : [],
+                    rows: lampRows,
+                    outro: skMeta.lampOutro || ''
+                };
+            } else {
+                var bk = getActiveBook();
+                bk.judul = bkMeta.judul || '';
+                bk.subjudul = bkMeta.subjudul || '';
+                bk.kodeDepan = bkMeta.kodeDepan || '400.7';
+                bk.noUrut = bkMeta.noUrut || '001';
+                bk.kodeUnit = bkMeta.kodeUnit || '430.9.3.15';
+                bk.tahun = bkMeta.tahun || getDefaultYear();
+                bk.isManualNomor = (bkMeta.isManualNomor === '1');
+                bk.nomorLengkap = bkMeta.nomorLengkap || assembleNomor(bk.kodeDepan, bk.noUrut, bk.kodeUnit, bk.tahun);
+                bk.penyusun = bkMeta.penyusun || '';
+                bk.tahunCover = bkMeta.tahunCover || getDefaultYear();
+                bk.tanggal = bkMeta.tanggal || getTodayISO();
+                bk.showPengesahan = (bkMeta.showPengesahan !== '0');
+                bk.showKataPengantar = (bkMeta.showKataPengantar === '1');
+                bk.showDaftarIsi = (bkMeta.showDaftarIsi !== '0');
+                bk.babNewPage = (bkMeta.babNewPage === '1');
+                bk.showRunningHeader = (bkMeta.showRunningHeader !== '0');
+                bk.jabatanPenyusun = bkMeta.jabatanPenyusun || '';
+                bk.namaPenyusun = bkMeta.namaPenyusun || '';
+                bk.nipPenyusun = bkMeta.nipPenyusun || '';
+                bk.kataPengantar = bkMeta.kataPengantar || '';
+                bk.chapters = babOrder.map(function (k) { return babMap[k]; });
+            }
+
+            syncUIForCurrentMode();
+            updatePreview();
+        } catch (err) {
+            alert('Gagal membaca berkas CSV: ' + err.message);
+        }
+    };
+    reader.readAsText(file, 'UTF-8');
+    event.target.value = '';
 }
