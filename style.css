@@ -18,7 +18,7 @@
     /* Margin dokumen resmi Indonesia */
     --doc-pad-top: 16mm;
     --doc-pad-right: 20mm;
-    --doc-pad-bottom: 18mm;
+    --doc-pad-bottom: 16mm;
     --doc-pad-left: 25mm;
 
     /* Tipografi dokumen aktif */
@@ -556,11 +556,19 @@ input:focus, select:focus, textarea:focus {
     padding: 18mm 20mm 18mm 24mm;
 }
 
+/* FIX UTAMA PAGINASI: .page-body WAJIB mengikuti tinggi konten aktual (bukan flex:1) */
 .page-body {
     width: 100%;
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     font-size: var(--doc-font-size);
     line-height: var(--doc-line-height);
+}
+
+/* Khusus halaman Cover, .page-body mengisi penuh agar bingkai cover penuh 1 halaman */
+.doc-page.cover-page .page-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
 }
 
 /* SK MENGGUNAKAN SPASI 1 (DEFAULT) ATAU 1,5 SESUAI PILIHAN */
@@ -568,34 +576,40 @@ input:focus, select:focus, textarea:focus {
     line-height: var(--sk-line-height);
 }
 
-/* CATCHWORD PINDAH HALAMAN SK (KATA TERAKHIR + ... RATA KANAN DI PALING BAWAH) */
+/* AREA BAWAH HALAMAN (TERTAMBAT DI BAGIAN BAWAH KERTAS) */
+.page-bottom-meta {
+    margin-top: auto;
+    width: 100%;
+    flex-shrink: 0;
+    padding-top: 2mm;
+}
+
+/* CATCHWORD PINDAH HALAMAN SK (1 KATA TERAKHIR + ... RATA KANAN DI PALING BAWAH) */
 .sk-catchword {
     width: 100%;
     text-align: right;
     font-size: var(--doc-font-size);
     line-height: 1.15;
     min-height: 1.25em;
-    padding-top: 2mm;
-    flex-shrink: 0;
+    padding-bottom: 1mm;
 }
 
 /* FOOTER DOKUMEN */
 .page-running-footer {
-    margin-top: auto;
-    padding-top: 2.5mm;
+    width: 100%;
+    padding-top: 1.5mm;
     text-align: center;
     font-size: 9.5pt;
-    flex-shrink: 0;
 }
 
 .page-running-footer.book-footer {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 12px;
+    gap: 10px;
     border-top: 0.75pt solid #444444;
     padding-top: 2mm;
-    font-size: 8.5pt;
+    font-size: 8.2pt;
     text-align: left;
 }
 
@@ -603,16 +617,30 @@ input:focus, select:focus, textarea:focus {
     color: #222222;
 }
 
-.footer-doc-info {
-    flex: 1;
+.footer-doc-title {
+    flex: 1 1 auto;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
+.footer-doc-right {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 10px;
+    white-space: nowrap;
+}
+
+.footer-doc-nomor {
+    white-space: nowrap;
+}
+
 .footer-page-num {
-    flex-shrink: 0;
     font-weight: bold;
+    min-width: 16px;
+    text-align: right;
 }
 
 /* ============================================================ */
@@ -832,6 +860,7 @@ input:focus, select:focus, textarea:focus {
 .book-cover-frame {
     width: 100%;
     height: 100%;
+    flex: 1 1 auto;
     border: 2.2pt solid #000000;
     padding: 3.5px;
     display: flex;
@@ -841,6 +870,7 @@ input:focus, select:focus, textarea:focus {
 .book-cover-inner {
     width: 100%;
     height: 100%;
+    flex: 1 1 auto;
     border: 0.8pt solid #000000;
     padding: 18mm 14mm 16mm 14mm;
     display: flex;
@@ -1011,6 +1041,17 @@ input:focus, select:focus, textarea:focus {
 
 .book-bab-header.is-first-on-page {
     margin-top: 0;
+}
+
+/* JUDUL LAMPIRAN PEDOMAN & PANDUAN: RATA KIRI */
+.book-lamp-header {
+    text-align: left;
+    font-weight: bold;
+    text-transform: uppercase;
+    font-size: calc(var(--doc-font-size) + 1pt);
+    line-height: 1.35;
+    margin-top: 0;
+    margin-bottom: 5mm;
 }
 
 .book-sub-header {
