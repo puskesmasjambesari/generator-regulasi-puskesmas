@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dokumen Akreditasi Puskesmas Builder Pro v2.2 by Anwar Hidayat</title>
+    <title>Dokumen Akreditasi Puskesmas Builder Pro v2.3 by Anwar Hidayat</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=2.2">
+    <link rel="stylesheet" href="style.css?v=2.3">
     <style id="dynamicPagePrintStyle">
         @page { size: 210mm 297mm; margin: 0; }
         @page portrait-page { size: 210mm 297mm; margin: 0; }
@@ -19,7 +19,7 @@
         <div class="brand">
             <i class="fa-solid fa-file-signature"></i>
             <div>
-                <span class="brand-title">Dokumen Akreditasi Builder Pro v2.2 by Anwar Hidayat</span>
+                <span class="brand-title">Dokumen Akreditasi Builder Pro v2.3 by Anwar Hidayat</span>
                 <span class="brand-sub">Generator SK Kepala Puskesmas (Lex Specialis), Pedoman &amp; Panduan Akreditasi FKTP</span>
             </div>
         </div>
@@ -99,7 +99,7 @@
                             <i class="fa-solid fa-upload"></i> Upload CSV
                         </button>
                     </div>
-                    <small class="help-text">Seluruh isian SK, Pedoman, maupun Panduan (termasuk orientasi per bagian, tabel sub-bab &amp; multi-lampiran) terekam utuh dan tetap kompatibel dengan template CSV sebelumnya.</small>
+                    <small class="help-text">Seluruh isian SK, Pedoman, maupun Panduan (termasuk orientasi Portrait/Landscape per bagian, tabel sub-bab &amp; multi-lampiran) terekam utuh di CSV.</small>
                 </div>
             </div>
 
@@ -258,7 +258,7 @@
                         <label class="section-label">6. Lampiran Keputusan (Multi-Lampiran)</label>
                         <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addSKLampiran()"><i class="fa-solid fa-plus-circle"></i> Tambah Lampiran</button>
                     </div>
-                    <small class="help-text" style="margin-bottom:8px;">Naskah utama SK selalu Portrait. Setiap Lampiran dapat diatur orientasinya secara terpisah (<strong>Portrait / Landscape</strong>) dan otomatis pindah section antar Lampiran.</small>
+                    <small class="help-text" style="margin-bottom:8px;">Naskah utama SK selalu Portrait. Setiap Lampiran dapat diatur orientasinya secara terpisah (<strong>Portrait / Landscape</strong>), tersimpan otomatis di CSV, dan otomatis pindah section antar Lampiran.</small>
                     <div id="skLampiransContainer"></div>
 
                     <button type="button" class="btn btn-success" onclick="printDocument()"><i class="fa-solid fa-print"></i> Cetak / Ekspor PDF</button>
@@ -384,7 +384,7 @@
                             <i class="fa-solid fa-plus-circle"></i> Tambah BAB
                         </button>
                     </div>
-                    <small class="help-text" style="margin-bottom:10px;">Orientasi halaman (<strong>Portrait / Landscape</strong>) dapat diatur langsung per BAB dan per Sub-BAB. Tiap Sub-BAB mendukung tombol <strong>+ Tambah Tabel</strong> interaktif serta daftar bernomor (<code>1. </code>, <code>a. </code>, <code>- </code>).</small>
+                    <small class="help-text" style="margin-bottom:10px;">Orientasi halaman (<strong>Portrait / Landscape</strong>) dapat diatur langsung per BAB dan per Sub-BAB serta otomatis terekam di CSV. Tiap Sub-BAB mendukung tombol <strong>+ Tambah Tabel</strong> interaktif serta daftar bernomor (<code>1. </code>, <code>a. </code>, <code>- </code>).</small>
                     <div id="bookChaptersContainer"></div>
 
                     <hr class="divider">
@@ -394,7 +394,7 @@
                             <i class="fa-solid fa-plus-circle"></i> Tambah Lampiran
                         </button>
                     </div>
-                    <small class="help-text" style="margin-bottom:8px;">Setiap lampiran memiliki pengaturan orientasi sendiri (<strong>Portrait / Landscape</strong>), judul rata kiri, masuk Daftar Isi otomatis, dan mendukung penambahan tabel dinamis.</small>
+                    <small class="help-text" style="margin-bottom:8px;">Setiap lampiran memiliki pengaturan orientasi sendiri (<strong>Portrait / Landscape</strong>) yang terekam di CSV, judul rata kiri, masuk Daftar Isi otomatis, dan mendukung penambahan tabel dinamis.</small>
                     <div id="bookLampiransContainer"></div>
 
                     <button type="button" class="btn btn-success" onclick="printDocument()"><i class="fa-solid fa-print"></i> Cetak / Ekspor PDF</button>
@@ -406,6 +406,6 @@
         <section class="preview-area" id="previewAreaContainer"></section>
     </main>
 
-    <script src="script.js?v=2.2"></script>
+    <script src="script.js?v=2.3"></script>
 </body>
 </html>
