@@ -1,21 +1,19 @@
 // ==========================================================================
-// Dokumen Akreditasi Puskesmas Builder Pro v2.1 by Anwar Hidayat
+// Dokumen Akreditasi Puskesmas Builder Pro v2.2 by Anwar Hidayat
 // 3-in-1 Generator:
 // 1. SK Kepala Puskesmas (Lex Specialis, Spasi 1/1.5, Catchword, Multi-Lampiran)
 // 2. Pedoman Akreditasi (Cover, Pengesahan Sejajar, Footer, Tabel Sub-BAB, Multi-Lampiran)
 // 3. Panduan Akreditasi (Cover, Pengesahan Sejajar, Footer, Tabel Sub-BAB, Multi-Lampiran)
-// Fix v2.1:
-// - Perbaikan total mesin paginasi kontinu (tidak pindah halaman per paragraf/baris)
-// - Pindah section HANYA antar BAB (Pedoman/Panduan) & antar Isi SK <-> Lampiran
-// - Judul Lampiran Pedoman & Panduan rata kiri
-// - Nomor dokumen di Footer tidak pernah terpotong elipsis
+// Update v2.2:
+// - Daftar Isi & Kata Pengantar terpaginasi otomatis multi-halaman (anti-terpotong)
+// - Orientasi Portrait / Landscape per bagian (SK: Per Lampiran; Pedoman & Panduan: Per BAB, Per Sub-BAB, & Per Lampiran)
+// - Dukungan penuh cetak PDF campuran Portrait & Landscape (@page named pages)
+// - CSV v2.2 menyimpan orientasi tiap bagian & 100% kompatibel mundur dengan CSV v2.1
 // ==========================================================================
 
-var PAPER_MODES = {
-    'a4-portrait':  { w: '210mm', h: '297mm', landscape: false, label: 'A4' },
-    'f4-portrait':  { w: '215mm', h: '330mm', landscape: false, label: 'F4' },
-    'a4-landscape': { w: '297mm', h: '210mm', landscape: true,  label: 'A4-L' },
-    'f4-landscape': { w: '330mm', h: '215mm', landscape: true,  label: 'F4-L' }
+var PAPER_SIZES = {
+    a4: { w: '210mm', h: '297mm', label: 'A4' },
+    f4: { w: '215mm', h: '330mm', label: 'F4' }
 };
 
 var FONT_FAMILIES = {
@@ -37,7 +35,7 @@ var ROMAN_NUMERALS = [
 ];
 
 var currentDocMode = 'sk'; // 'sk' | 'pedoman' | 'panduan'
-var currentPaperMode = 'a4-portrait';
+var currentPaperSize = 'a4'; // 'a4' | 'f4'
 var currentFontFamily = 'bookman';
 var currentFontSize = 12;
 var customLogoDataUrl = '';
@@ -52,6 +50,27 @@ function getDefaultYear() {
     return String(new Date().getFullYear());
 }
 
+function toSmallRoman(num) {
+    var val = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
+    var sym = ['m', 'cm', 'd', 'cd', 'c', 'xc', 'l', 'xl', 'x', 'ix', 'v', 'iv', 'i'];
+    var n = Math.max(1, parseInt(num, 10) || 1);
+    var out = '';
+    for (var i = 0; i < val.length; i++) {
+        while (n >= val[i]) {
+            out += sym[i];
+            n -= val[i];
+        }
+    }
+    return out;
+}
+
+function normalizeOrientation(val, allowInherit) {
+    var v = String(val || '').trim().toLowerCase();
+    if (v === 'landscape') return 'landscape';
+    if (v === 'portrait') return 'portrait';
+    return allowInherit ? 'inherit' : 'portrait';
+}
+
 // ==========================================================================
 // STATE DEFAULT 3 JENIS DOKUMEN
 // ==========================================================================
@@ -62,6 +81,7 @@ function createDefaultSKLampiran(idx) {
             ? 'SUSUNAN TIM PENINGKATAN MUTU DAN KESELAMATAN PASIEN UPTD PUSKESMAS JAMBESARI TAHUN ' + getDefaultYear()
             : 'LAMPIRAN TAMBAHAN KEPUTUSAN KEPALA UPTD PUSKESMAS JAMBESARI',
         intro: '',
+        orientation: 'portrait',
         tables: [
             {
                 judul: '',
@@ -92,7 +112,6 @@ var skState = {
     showKop: true,
     showRahmat: true,
     nomorColon: false,
-    // Minimal 3 Konsiderans: a. Filosofis, b. Sosiologis, c. Yuridis
     menimbang: [
         'bahwa setiap warga negara berhak memperoleh pelayanan kesehatan yang bermutu, aman, dan berkesinambungan guna mewujudkan derajat kesehatan masyarakat yang setinggi-tingginya;',
         'bahwa dalam rangka menjawab kebutuhan masyarakat serta menjamin penyelenggaraan pelayanan kesehatan tingkat pertama yang terstandar di UPTD Puskesmas Jambesari, diperlukan pembentukan tim pelaksana peningkatan mutu dan keselamatan pasien;',
@@ -111,9 +130,7 @@ var skState = {
         'Segala biaya yang timbul akibat ditetapkannya Keputusan ini dibebankan pada anggaran UPTD Puskesmas Jambesari sesuai ketentuan peraturan perundang-undangan.',
         'Keputusan ini mulai berlaku sejak tanggal ditetapkan, dengan ketentuan apabila di kemudian hari terdapat kekeliruan akan dilakukan perbaikan sebagaimana mestinya.'
     ],
-    // Default SK tanpa tembusan (dapat ditambahkan melalui tombol Tambah)
     tembusan: [],
-    // Multi-Lampiran SK
     lampirans: [createDefaultSKLampiran(0)]
 };
 
@@ -122,21 +139,24 @@ function createPedomanPelayananChapters() {
         {
             judul: 'PENDAHULUAN',
             intro: '',
+            orientation: 'portrait',
             subs: [
-                { judul: 'Latar Belakang', isi: 'Pusat Kesehatan Masyarakat (Puskesmas) merupakan fasilitas pelayanan kesehatan tingkat pertama yang menyelenggarakan upaya kesehatan masyarakat dan upaya kesehatan perseorangan secara terintegrasi. Dalam rangka menjamin mutu dan kesinambungan pelayanan sesuai standar akreditasi serta Integrasi Layanan Primer (ILP), diperlukan pedoman kerja yang baku sebagai acuan seluruh petugas.', tables: [] },
-                { judul: 'Tujuan Pedoman', isi: '1. Menjadi acuan operasional bagi seluruh petugas dalam menyelenggarakan pelayanan secara terstandar.\n2. Meningkatkan mutu pelayanan, efektivitas koordinasi antar klaster, serta keselamatan pasien dan sasaran.\n3. Mendukung tercapainya indikator kinerja dan standar akreditasi Puskesmas.', tables: [] },
-                { judul: 'Ruang Lingkup Pelayanan', isi: 'Pedoman ini berlaku bagi seluruh penyelenggaraan pelayanan kesehatan pada unit kerja dan klaster terkait di lingkungan UPTD Puskesmas Jambesari, mencakup kegiatan promotif, preventif, kuratif, rehabilitatif, dan/atau paliatif.', tables: [] },
-                { judul: 'Batasan Operasional', isi: '1. Pelayanan Kesehatan Terintegrasi adalah pelayanan berbasis siklus hidup yang dilaksanakan lintas klaster.\n2. Standar Operasional Prosedur (SOP) adalah serangkaian instruksi tertulis yang dibakukan mengenai proses penyelenggaraan aktivitas pelayanan.', tables: [] },
-                { judul: 'Landasan Hukum', isi: '1. Undang-Undang Nomor 17 Tahun 2023 tentang Kesehatan.\n2. Peraturan Pemerintah Nomor 28 Tahun 2024 tentang Peraturan Pelaksanaan Undang-Undang Nomor 17 Tahun 2023 tentang Kesehatan.\n3. Peraturan Menteri Kesehatan Nomor 34 Tahun 2022 tentang Akreditasi Puskesmas.\n4. Peraturan Menteri Kesehatan Nomor 19 Tahun 2024 tentang Penyelenggaraan Pusat Kesehatan Masyarakat.', tables: [] }
+                { judul: 'Latar Belakang', isi: 'Pusat Kesehatan Masyarakat (Puskesmas) merupakan fasilitas pelayanan kesehatan tingkat pertama yang menyelenggarakan upaya kesehatan masyarakat dan upaya kesehatan perseorangan secara terintegrasi. Dalam rangka menjamin mutu dan kesinambungan pelayanan sesuai standar akreditasi serta Integrasi Layanan Primer (ILP), diperlukan pedoman kerja yang baku sebagai acuan seluruh petugas.', orientation: 'inherit', tables: [] },
+                { judul: 'Tujuan Pedoman', isi: '1. Menjadi acuan operasional bagi seluruh petugas dalam menyelenggarakan pelayanan secara terstandar.\n2. Meningkatkan mutu pelayanan, efektivitas koordinasi antar klaster, serta keselamatan pasien dan sasaran.\n3. Mendukung tercapainya indikator kinerja dan standar akreditasi Puskesmas.', orientation: 'inherit', tables: [] },
+                { judul: 'Ruang Lingkup Pelayanan', isi: 'Pedoman ini berlaku bagi seluruh penyelenggaraan pelayanan kesehatan pada unit kerja dan klaster terkait di lingkungan UPTD Puskesmas Jambesari, mencakup kegiatan promotif, preventif, kuratif, rehabilitatif, dan/atau paliatif.', orientation: 'inherit', tables: [] },
+                { judul: 'Batasan Operasional', isi: '1. Pelayanan Kesehatan Terintegrasi adalah pelayanan berbasis siklus hidup yang dilaksanakan lintas klaster.\n2. Standar Operasional Prosedur (SOP) adalah serangkaian instruksi tertulis yang dibakukan mengenai proses penyelenggaraan aktivitas pelayanan.', orientation: 'inherit', tables: [] },
+                { judul: 'Landasan Hukum', isi: '1. Undang-Undang Nomor 17 Tahun 2023 tentang Kesehatan.\n2. Peraturan Pemerintah Nomor 28 Tahun 2024 tentang Peraturan Pelaksanaan Undang-Undang Nomor 17 Tahun 2023 tentang Kesehatan.\n3. Peraturan Menteri Kesehatan Nomor 34 Tahun 2022 tentang Akreditasi Puskesmas.\n4. Peraturan Menteri Kesehatan Nomor 19 Tahun 2024 tentang Penyelenggaraan Pusat Kesehatan Masyarakat.', orientation: 'inherit', tables: [] }
             ]
         },
         {
             judul: 'STANDAR KETENAGAAN',
             intro: '',
+            orientation: 'portrait',
             subs: [
                 {
                     judul: 'Kualifikasi Sumber Daya Manusia',
                     isi: 'Penyelenggaraan pelayanan dilaksanakan oleh tenaga medis, tenaga kesehatan, dan tenaga pendukung kesehatan yang memiliki kompetensi, STR, dan SIP sesuai ketentuan peraturan perundang-undangan.',
+                    orientation: 'inherit',
                     tables: [
                         {
                             judul: 'Tabel 2.1 Pola Ketenagaan dan Kualifikasi SDM',
@@ -149,48 +169,50 @@ function createPedomanPelayananChapters() {
                         }
                     ]
                 },
-                { judul: 'Distribusi Ketenagaan', isi: 'Penempatan tenaga diatur berdasarkan analisis beban kerja dan kebutuhan klaster pelayanan agar seluruh jadwal layanan terpenuhi tanpa hambatan.', tables: [] },
-                { judul: 'Jadwal Kegiatan', isi: 'Pelayanan rawat jalan dilaksanakan setiap hari kerja sesuai jam operasional Puskesmas, sedangkan pelayanan gawat darurat dan persalinan diselenggarakan selama 24 jam dengan sistem pembagian shift.', tables: [] }
+                { judul: 'Distribusi Ketenagaan', isi: 'Penempatan tenaga diatur berdasarkan analisis beban kerja dan kebutuhan klaster pelayanan agar seluruh jadwal layanan terpenuhi tanpa hambatan.', orientation: 'inherit', tables: [] },
+                { judul: 'Jadwal Kegiatan', isi: 'Pelayanan rawat jalan dilaksanakan setiap hari kerja sesuai jam operasional Puskesmas, sedangkan pelayanan gawat darurat dan persalinan diselenggarakan selama 24 jam dengan sistem pembagian shift.', orientation: 'inherit', tables: [] }
             ]
         },
         {
             judul: 'STANDAR FASILITAS',
             intro: '',
+            orientation: 'portrait',
             subs: [
-                { judul: 'Denah Ruang', isi: 'Penataan ruang pelayanan memperhatikan alur pasien yang searah, pemisahan zona infeksius dan non-infeksius, ventilasi yang memadai, serta aksesibilitas bagi penyandang disabilitas dan lansia.', tables: [] },
-                { judul: 'Standar Fasilitas', isi: 'Seluruh peralatan medis dan non-medis memenuhi standar Kementerian Kesehatan, tercatat dalam ASPAK, dan dilakukan pemeliharaan serta kalibrasi berkala.', tables: [] }
+                { judul: 'Denah Ruang', isi: 'Penataan ruang pelayanan memperhatikan alur pasien yang searah, pemisahan zona infeksius dan non-infeksius, ventilasi yang memadai, serta aksesibilitas bagi penyandang disabilitas dan lansia.', orientation: 'inherit', tables: [] },
+                { judul: 'Standar Fasilitas', isi: 'Seluruh peralatan medis dan non-medis memenuhi standar Kementerian Kesehatan, tercatat dalam ASPAK, dan dilakukan pemeliharaan serta kalibrasi berkala.', orientation: 'inherit', tables: [] }
             ]
         },
         {
             judul: 'TATA LAKSANA PELAYANAN',
             intro: '',
+            orientation: 'portrait',
             subs: [
-                { judul: 'Lingkup Kegiatan', isi: 'Mencakup pendaftaran, skrining awal, pengkajian klinis, penegakan diagnosis, tindakan/terapi, edukasi pasien, rujukan internal/eksternal, hingga pemantauan tindak lanjut.', tables: [] },
-                { judul: 'Metode', isi: 'Pelayanan dilaksanakan dengan pendekatan siklus hidup (Integrasi Layanan Primer), komunikasi efektif, dan kolaborasi antar profesi.', tables: [] },
-                { judul: 'Langkah Kegiatan', isi: '1. Petugas melakukan identifikasi pasien menggunakan minimal dua identitas.\n2. Petugas melakukan pengkajian awal dan pencatatan pada Rekam Medis Elektronik (RME).\n3. Dokter/tenaga kesehatan memberikan tata laksana sesuai Panduan Praktik Klinis (PPK) dan SOP terkait.\n4. Petugas memberikan edukasi dan mendokumentasikan seluruh hasil layanan.', tables: [] }
+                { judul: 'Lingkup Kegiatan', isi: 'Mencakup pendaftaran, skrining awal, pengkajian klinis, penegakan diagnosis, tindakan/terapi, edukasi pasien, rujukan internal/eksternal, hingga pemantauan tindak lanjut.', orientation: 'inherit', tables: [] },
+                { judul: 'Metode', isi: 'Pelayanan dilaksanakan dengan pendekatan siklus hidup (Integrasi Layanan Primer), komunikasi efektif, dan kolaborasi antar profesi.', orientation: 'inherit', tables: [] },
+                { judul: 'Langkah Kegiatan', isi: '1. Petugas melakukan identifikasi pasien menggunakan minimal dua identitas.\n2. Petugas melakukan pengkajian awal dan pencatatan pada Rekam Medis Elektronik (RME).\n3. Dokter/tenaga kesehatan memberikan tata laksana sesuai Panduan Praktik Klinis (PPK) dan SOP terkait.\n4. Petugas memberikan edukasi dan mendokumentasikan seluruh hasil layanan.', orientation: 'inherit', tables: [] }
             ]
         },
-        { judul: 'LOGISTIK', intro: 'Pengelolaan obat, bahan medis habis pakai (BMHP), reagen, dan alat tulis kantor dilakukan melalui perencanaan kebutuhan (RKO), permintaan teratur ke gudang farmasi/logistik, penyimpanan sesuai standar FEFO/FIFO, serta pencatatan stok berkala.', subs: [] },
-        { judul: 'KESELAMATAN SASARAN KEGIATAN / PROGRAM', intro: 'Setiap penyelenggaraan pelayanan dan kegiatan luar gedung wajib menerapkan identifikasi sasaran yang tepat, pengelolaan risiko klinis dan non-klinis, serta pelaporan insiden keselamatan pasien sesuai alur Tim Keselamatan Pasien.', subs: [] },
-        { judul: 'KESELAMATAN KERJA', intro: 'Seluruh petugas wajib mematuhi prinsip Kesehatan dan Keselamatan Kerja (K3) serta Pencegahan dan Pengendalian Infeksi (PPI), meliputi penggunaan Alat Pelindung Diri (APD) sesuai indikasi, kebersihan tangan 5 momen, pengelolaan limbah B3 medis, dan penanganan pajanan benda tajam.', subs: [] },
-        { judul: 'PENGENDALIAN MUTU', intro: 'Pengendalian mutu dilaksanakan secara berkesinambungan melalui pengukuran Indikator Nasional Mutu (INM), Indikator Mutu Prioritas Puskesmas (IMPP), audit internal, rapat tinjauan manajemen, serta siklus perbaikan PDSA/PDCA.', subs: [] },
-        { judul: 'PENUTUP', intro: 'Pedoman ini disusun sebagai acuan operasional bagi seluruh sumber daya manusia di UPTD Puskesmas Jambesari. Evaluasi dan peninjauan ulang pedoman dilakukan secara berkala minimal setiap satu tahun sekali atau apabila terdapat perubahan regulasi yang mendasar.', subs: [] }
+        { judul: 'LOGISTIK', intro: 'Pengelolaan obat, bahan medis habis pakai (BMHP), reagen, dan alat tulis kantor dilakukan melalui perencanaan kebutuhan (RKO), permintaan teratur ke gudang farmasi/logistik, penyimpanan sesuai standar FEFO/FIFO, serta pencatatan stok berkala.', orientation: 'portrait', subs: [] },
+        { judul: 'KESELAMATAN SASARAN KEGIATAN / PROGRAM', intro: 'Setiap penyelenggaraan pelayanan dan kegiatan luar gedung wajib menerapkan identifikasi sasaran yang tepat, pengelolaan risiko klinis dan non-klinis, serta pelaporan insiden keselamatan pasien sesuai alur Tim Keselamatan Pasien.', orientation: 'portrait', subs: [] },
+        { judul: 'KESELAMATAN KERJA', intro: 'Seluruh petugas wajib mematuhi prinsip Kesehatan dan Keselamatan Kerja (K3) serta Pencegahan dan Pengendalian Infeksi (PPI), meliputi penggunaan Alat Pelindung Diri (APD) sesuai indikasi, kebersihan tangan 5 momen, pengelolaan limbah B3 medis, dan penanganan pajanan benda tajam.', orientation: 'portrait', subs: [] },
+        { judul: 'PENGENDALIAN MUTU', intro: 'Pengendalian mutu dilaksanakan secara berkesinambungan melalui pengukuran Indikator Nasional Mutu (INM), Indikator Mutu Prioritas Puskesmas (IMPP), audit internal, rapat tinjauan manajemen, serta siklus perbaikan PDSA/PDCA.', orientation: 'portrait', subs: [] },
+        { judul: 'PENUTUP', intro: 'Pedoman ini disusun sebagai acuan operasional bagi seluruh sumber daya manusia di UPTD Puskesmas Jambesari. Evaluasi dan peninjauan ulang pedoman dilakukan secara berkala minimal setiap satu tahun sekali atau apabila terdapat perubahan regulasi yang mendasar.', orientation: 'portrait', subs: [] }
     ];
 }
 
 function createPedomanPengorganisasianChapters() {
     return [
-        { judul: 'PENDAHULUAN', intro: 'Pedoman Pengorganisasian ini disusun untuk memberikan kejelasan struktur, tata hubungan kerja, uraian tugas, wewenang, dan mekanisme pelaporan di lingkungan UPTD Puskesmas Jambesari.', subs: [] },
-        { judul: 'GAMBARAN UMUM PUSKESMAS', intro: 'UPTD Puskesmas Jambesari merupakan unit pelaksana teknis daerah di bawah Dinas Kesehatan Kabupaten Bondowoso yang menyelenggarakan pelayanan kesehatan tingkat pertama bagi masyarakat di wilayah kerjanya.', subs: [] },
-        { judul: 'VISI, MISI, FALSAFAH, NILAI DAN TUJUAN PUSKESMAS', intro: 'Visi, misi, tata nilai, dan tujuan Puskesmas ditetapkan selaras dengan arah pembangunan kesehatan Pemerintah Kabupaten Bondowoso dan kebutuhan masyarakat setempat.', subs: [] },
-        { judul: 'STRUKTUR ORGANISASI PUSKESMAS', intro: 'Struktur organisasi Puskesmas disusun berdasarkan sistem klaster Integrasi Layanan Primer (Klaster 1 Manajemen, Klaster 2 Ibu dan Anak, Klaster 3 Usia Dewasa dan Lanjut Usia, Klaster 4 Penanggulangan Penyakit Menular, serta Lintas Klaster).', subs: [] },
-        { judul: 'STRUKTUR ORGANISASI UNIT KERJA / KLASTER', intro: 'Masing-masing klaster dipimpin oleh Penanggung Jawab Klaster yang bertanggung jawab langsung kepada Kepala Puskesmas.', subs: [] },
-        { judul: 'URAIAN JABATAN', intro: 'Setiap jabatan memiliki uraian tugas pokok, fungsi, tanggung jawab, wewenang, dan persyaratan kompetensi yang ditetapkan melalui Surat Keputusan Kepala Puskesmas.', subs: [] },
-        { judul: 'TATA HUBUNGAN KERJA', intro: 'Tata hubungan kerja meliputi koordinasi internal antar klaster dan lintas klaster serta koordinasi eksternal dengan Dinas Kesehatan, rumah sakit rujukan, lintas sektor, dan jaringan pelayanan kesehatan desa.', subs: [] },
-        { judul: 'POLA KETENAGAAN DAN KUALIFIKASI PERSONIL', intro: 'Perencanaan dan pemenuhan ketenagaan disusun berdasarkan analisis beban kerja (ABK) dan peta jabatan Puskesmas.', subs: [] },
-        { judul: 'KEGIATAN ORIENTASI', intro: 'Setiap pegawai baru wajib mengikuti program orientasi umum dan orientasi khusus unit kerja sebelum melaksanakan tugas pelayanan secara mandiri.', subs: [] },
-        { judul: 'PERTEMUAN / RAPAT', intro: 'Rapat koordinasi diselenggarakan secara rutin melalui Lokakarya Mini Bulanan, Lokakarya Mini Lintas Sektor Triwulanan, rapat klaster, dan Rapat Tinjauan Manajemen.', subs: [] },
-        { judul: 'PELAPORAN', intro: 'Pelaporan kinerja dilaksanakan secara harian, bulanan, triwulanan, dan tahunan kepada Kepala Puskesmas serta Dinas Kesehatan Kabupaten Bondowoso.', subs: [] }
+        { judul: 'PENDAHULUAN', intro: 'Pedoman Pengorganisasian ini disusun untuk memberikan kejelasan struktur, tata hubungan kerja, uraian tugas, wewenang, dan mekanisme pelaporan di lingkungan UPTD Puskesmas Jambesari.', orientation: 'portrait', subs: [] },
+        { judul: 'GAMBARAN UMUM PUSKESMAS', intro: 'UPTD Puskesmas Jambesari merupakan unit pelaksana teknis daerah di bawah Dinas Kesehatan Kabupaten Bondowoso yang menyelenggarakan pelayanan kesehatan tingkat pertama bagi masyarakat di wilayah kerjanya.', orientation: 'portrait', subs: [] },
+        { judul: 'VISI, MISI, FALSAFAH, NILAI DAN TUJUAN PUSKESMAS', intro: 'Visi, misi, tata nilai, dan tujuan Puskesmas ditetapkan selaras dengan arah pembangunan kesehatan Pemerintah Kabupaten Bondowoso dan kebutuhan masyarakat setempat.', orientation: 'portrait', subs: [] },
+        { judul: 'STRUKTUR ORGANISASI PUSKESMAS', intro: 'Struktur organisasi Puskesmas disusun berdasarkan sistem klaster Integrasi Layanan Primer (Klaster 1 Manajemen, Klaster 2 Ibu dan Anak, Klaster 3 Usia Dewasa dan Lanjut Usia, Klaster 4 Penanggulangan Penyakit Menular, serta Lintas Klaster).', orientation: 'portrait', subs: [] },
+        { judul: 'STRUKTUR ORGANISASI UNIT KERJA / KLASTER', intro: 'Masing-masing klaster dipimpin oleh Penanggung Jawab Klaster yang bertanggung jawab langsung kepada Kepala Puskesmas.', orientation: 'portrait', subs: [] },
+        { judul: 'URAIAN JABATAN', intro: 'Setiap jabatan memiliki uraian tugas pokok, fungsi, tanggung jawab, wewenang, dan persyaratan kompetensi yang ditetapkan melalui Surat Keputusan Kepala Puskesmas.', orientation: 'portrait', subs: [] },
+        { judul: 'TATA HUBUNGAN KERJA', intro: 'Tata hubungan kerja meliputi koordinasi internal antar klaster dan lintas klaster serta koordinasi eksternal dengan Dinas Kesehatan, rumah sakit rujukan, lintas sektor, dan jaringan pelayanan kesehatan desa.', orientation: 'portrait', subs: [] },
+        { judul: 'POLA KETENAGAAN DAN KUALIFIKASI PERSONIL', intro: 'Perencanaan dan pemenuhan ketenagaan disusun berdasarkan analisis beban kerja (ABK) dan peta jabatan Puskesmas.', orientation: 'portrait', subs: [] },
+        { judul: 'KEGIATAN ORIENTASI', intro: 'Setiap pegawai baru wajib mengikuti program orientasi umum dan orientasi khusus unit kerja sebelum melaksanakan tugas pelayanan secara mandiri.', orientation: 'portrait', subs: [] },
+        { judul: 'PERTEMUAN / RAPAT', intro: 'Rapat koordinasi diselenggarakan secara rutin melalui Lokakarya Mini Bulanan, Lokakarya Mini Lintas Sektor Triwulanan, rapat klaster, dan Rapat Tinjauan Manajemen.', orientation: 'portrait', subs: [] },
+        { judul: 'PELAPORAN', intro: 'Pelaporan kinerja dilaksanakan secara harian, bulanan, triwulanan, dan tahunan kepada Kepala Puskesmas serta Dinas Kesehatan Kabupaten Bondowoso.', orientation: 'portrait', subs: [] }
     ];
 }
 
@@ -199,24 +221,28 @@ function createPanduanDefaultChapters() {
         {
             judul: 'DEFINISI',
             intro: 'Identifikasi pasien adalah suatu prosedur untuk memastikan ketepatan identitas individu yang akan menerima pelayanan atau tindakan kesehatan serta mencocokkan pelayanan/tindakan tersebut dengan individu yang tepat, sehingga mencegah terjadinya kesalahan medis.',
+            orientation: 'portrait',
             subs: []
         },
         {
             judul: 'RUANG LINGKUP',
             intro: 'Panduan ini diterapkan oleh seluruh tenaga medis, tenaga kesehatan, dan petugas pendaftaran pada setiap titik pelayanan di UPTD Puskesmas Jambesari, meliputi:\n1. Sebelum pemberian obat.\n2. Sebelum pengambilan darah atau spesimen klinis lainnya untuk pemeriksaan laboratorium.\n3. Sebelum pelaksanaan tindakan medis atau prosedur diagnostik.\n4. Sebelum penyerahan obat di ruang farmasi dan penyerahan hasil laboratorium.',
+            orientation: 'portrait',
             subs: []
         },
         {
             judul: 'TATA LAKSANA',
             intro: '',
+            orientation: 'portrait',
             subs: [
-                { judul: 'Prinsip Identifikasi Pasien', isi: '1. Identifikasi dilakukan menggunakan minimal 2 (dua) dari 4 (empat) identitas aktif: Nama Lengkap, Tanggal Lahir, Nomor Rekam Medis, atau Nomor Induk Kependudukan (NIK).\n2. Nomor kamar atau lokasi tempat tidur dilarang digunakan sebagai identitas pasien.\n3. Verifikasi dilakukan dengan mengajukan pertanyaan terbuka (contoh: "Mohon sebutkan nama lengkap dan tanggal lahir Bapak/Ibu").', tables: [] },
-                { judul: 'Identifikasi pada Kondisi Khusus', isi: '1. Pasien tidak sadar, bayi baru lahir, atau pasien dengan gangguan komunikasi diverifikasi melalui keluarga/pendamping yang sah serta dicocokkan dengan gelang identitas/rekam medis.\n2. Pasien dengan nama yang sama diberi penanda kewaspadaan pada berkas/sistem Rekam Medis Elektronik.', tables: [] }
+                { judul: 'Prinsip Identifikasi Pasien', isi: '1. Identifikasi dilakukan menggunakan minimal 2 (dua) dari 4 (empat) identitas aktif: Nama Lengkap, Tanggal Lahir, Nomor Rekam Medis, atau Nomor Induk Kependudukan (NIK).\n2. Nomor kamar atau lokasi tempat tidur dilarang digunakan sebagai identitas pasien.\n3. Verifikasi dilakukan dengan mengajukan pertanyaan terbuka (contoh: "Mohon sebutkan nama lengkap dan tanggal lahir Bapak/Ibu").', orientation: 'inherit', tables: [] },
+                { judul: 'Identifikasi pada Kondisi Khusus', isi: '1. Pasien tidak sadar, bayi baru lahir, atau pasien dengan gangguan komunikasi diverifikasi melalui keluarga/pendamping yang sah serta dicocokkan dengan gelang identitas/rekam medis.\n2. Pasien dengan nama yang sama diberi penanda kewaspadaan pada berkas/sistem Rekam Medis Elektronik.', orientation: 'inherit', tables: [] }
             ]
         },
         {
             judul: 'DOKUMENTASI',
             intro: '1. Seluruh hasil verifikasi identitas dicatat pada Rekam Medis Elektronik (RME) dan formulir tindakan terkait.\n2. Kepatuhan pelaksanaan identifikasi pasien diaudit secara berkala sebagai bagian dari Indikator Nasional Mutu (INM) dan dilaporkan setiap bulan kepada Tim Mutu Puskesmas.',
+            orientation: 'portrait',
             subs: []
         }
     ];
@@ -287,7 +313,7 @@ window.addEventListener('DOMContentLoaded', function () {
     pedomanState.nomorLengkap = assembleNomor(pedomanState.kodeDepan, pedomanState.noUrut, pedomanState.kodeUnit, pedomanState.tahun);
     panduanState.nomorLengkap = assembleNomor(panduanState.kodeDepan, panduanState.noUrut, panduanState.kodeUnit, panduanState.tahun);
 
-    applyPaperModeStyles(currentPaperMode);
+    applyPaperSizeStyles(currentPaperSize);
     applyFontStyles();
     applySKSpacingStyles(skState.lineSpacing);
     syncUIForCurrentMode();
@@ -301,7 +327,7 @@ window.addEventListener('DOMContentLoaded', function () {
 });
 
 // ==========================================================================
-// SWITCHER MODE DOKUMEN, KERTAS, FONT, SPASI SK, & LOGO
+// SWITCHER MODE DOKUMEN, UKURAN KERTAS (A4/F4), FONT, SPASI SK, & LOGO
 // ==========================================================================
 
 function setDocMode(mode) {
@@ -329,25 +355,29 @@ function setDocMode(mode) {
     updatePreview();
 }
 
-function setPaperMode(modeKey) {
-    if (!PAPER_MODES[modeKey]) return;
-    currentPaperMode = modeKey;
-    applyPaperModeStyles(modeKey);
+function setPaperSize(sizeKey) {
+    if (!PAPER_SIZES[sizeKey]) return;
+    currentPaperSize = sizeKey;
+    applyPaperSizeStyles(sizeKey);
 
     var buttons = document.querySelectorAll('.paper-btn');
     for (var i = 0; i < buttons.length; i++) {
-        buttons[i].classList.toggle('active', buttons[i].getAttribute('data-mode') === modeKey);
+        buttons[i].classList.toggle('active', buttons[i].getAttribute('data-size') === sizeKey);
     }
     updatePreview();
 }
 
-function applyPaperModeStyles(modeKey) {
-    var cfg = PAPER_MODES[modeKey];
+function applyPaperSizeStyles(sizeKey) {
+    var cfg = PAPER_SIZES[sizeKey] || PAPER_SIZES.a4;
     document.documentElement.style.setProperty('--page-w', cfg.w);
     document.documentElement.style.setProperty('--page-h', cfg.h);
+
     var printStyleEl = document.getElementById('dynamicPagePrintStyle');
     if (printStyleEl) {
-        printStyleEl.textContent = '@page { size: ' + cfg.w + ' ' + cfg.h + '; margin: 0; }';
+        printStyleEl.textContent =
+            '@page { size: ' + cfg.w + ' ' + cfg.h + '; margin: 0; }\n' +
+            '@page portrait-page { size: ' + cfg.w + ' ' + cfg.h + '; margin: 0; }\n' +
+            '@page landscape-page { size: ' + cfg.h + ' ' + cfg.w + '; margin: 0; }';
     }
 }
 
@@ -418,6 +448,41 @@ function printDocument() {
     requestAnimationFrame(function () {
         window.print();
     });
+}
+
+// ==========================================================================
+// PENGATURAN ORIENTASI PER BAGIAN (SK LAMPIRAN, BOOK BAB/SUB-BAB/LAMPIRAN)
+// ==========================================================================
+
+function setSKLampiranOrientation(idx, val) {
+    if (!skState.lampirans[idx]) return;
+    skState.lampirans[idx].orientation = normalizeOrientation(val, false);
+    renderSKLampiransBuilder();
+    updatePreview();
+}
+
+function setBookChapterOrientation(chIdx, val) {
+    var ch = getActiveBook().chapters[chIdx];
+    if (!ch) return;
+    ch.orientation = normalizeOrientation(val, false);
+    renderBookChaptersBuilder();
+    updatePreview();
+}
+
+function setBookSubOrientation(chIdx, subIdx, val) {
+    var ch = getActiveBook().chapters[chIdx];
+    if (!ch || !ch.subs || !ch.subs[subIdx]) return;
+    ch.subs[subIdx].orientation = normalizeOrientation(val, true);
+    renderBookChaptersBuilder();
+    updatePreview();
+}
+
+function setBookLampiranOrientation(lIdx, val) {
+    var lp = getActiveBook().lampirans[lIdx];
+    if (!lp) return;
+    lp.orientation = normalizeOrientation(val, false);
+    renderBookLampiransBuilder();
+    updatePreview();
 }
 
 // ==========================================================================
@@ -740,7 +805,7 @@ function renderDynamicTablesHtml(scope, a, b, tables) {
 }
 
 // ==========================================================================
-// BUILDER DINAMIS SK (LISTS & MULTI-LAMPIRAN)
+// BUILDER DINAMIS SK (LISTS & MULTI-LAMPIRAN DENGAN ORIENTASI PER LAMPIRAN)
 // ==========================================================================
 
 function getAlphaLabel(idx) {
@@ -847,11 +912,16 @@ function renderSKLampiransBuilder() {
     var html = '';
     for (var i = 0; i < lamps.length; i++) {
         var lp = lamps[i];
+        var orient = normalizeOrientation(lp.orientation, false);
         var lbl = lamps.length === 1 ? 'LAMPIRAN' : ('LAMPIRAN ' + getRoman(i));
         html += '<div class="builder-item">';
         html += '<div class="builder-item-header">';
         html += '<span>' + lbl + '</span>';
         html += '<div class="builder-actions">';
+        html += '<select class="orient-select' + (orient === 'landscape' ? ' is-land' : '') + '" title="Orientasi Halaman Lampiran" onchange="setSKLampiranOrientation(' + i + ',this.value)">' +
+            '<option value="portrait"' + (orient === 'portrait' ? ' selected' : '') + '>Portrait</option>' +
+            '<option value="landscape"' + (orient === 'landscape' ? ' selected' : '') + '>Landscape</option>' +
+            '</select>';
         if (i > 0) html += '<button type="button" class="btn btn-xs btn-ghost" onclick="moveSKLampiran(' + i + ',-1)"><i class="fa-solid fa-arrow-up"></i></button>';
         if (i < lamps.length - 1) html += '<button type="button" class="btn btn-xs btn-ghost" onclick="moveSKLampiran(' + i + ',1)"><i class="fa-solid fa-arrow-down"></i></button>';
         html += '<button type="button" class="btn btn-xs btn-danger" onclick="removeSKLampiran(' + i + ')"><i class="fa-solid fa-trash"></i></button>';
@@ -877,7 +947,7 @@ function renderSKLampiransBuilder() {
 }
 
 // ==========================================================================
-// BUILDER DINAMIS BAB, SUB-BAB (DENGAN TABEL), & MULTI-LAMPIRAN BUKU
+// BUILDER DINAMIS BAB, SUB-BAB, & LAMPIRAN BUKU (ORIENTASI PER BAGIAN)
 // ==========================================================================
 
 function renderBookChaptersBuilder() {
@@ -888,10 +958,16 @@ function renderBookChaptersBuilder() {
 
     for (var i = 0; i < chapters.length; i++) {
         var ch = chapters[i];
+        var chOrient = normalizeOrientation(ch.orientation, false);
+
         html += '<div class="builder-item">';
         html += '<div class="builder-item-header">';
         html += '<span>BAB ' + getRoman(i) + '</span>';
         html += '<div class="builder-actions">';
+        html += '<select class="orient-select' + (chOrient === 'landscape' ? ' is-land' : '') + '" title="Orientasi Halaman BAB" onchange="setBookChapterOrientation(' + i + ',this.value)">' +
+            '<option value="portrait"' + (chOrient === 'portrait' ? ' selected' : '') + '>Portrait</option>' +
+            '<option value="landscape"' + (chOrient === 'landscape' ? ' selected' : '') + '>Landscape</option>' +
+            '</select>';
         if (i > 0) html += '<button type="button" class="btn btn-xs btn-ghost" onclick="moveBookChapter(' + i + ',-1)"><i class="fa-solid fa-arrow-up"></i></button>';
         if (i < chapters.length - 1) html += '<button type="button" class="btn btn-xs btn-ghost" onclick="moveBookChapter(' + i + ',1)"><i class="fa-solid fa-arrow-down"></i></button>';
         html += '<button type="button" class="btn btn-xs btn-danger" onclick="removeBookChapter(' + i + ')"><i class="fa-solid fa-trash"></i></button>';
@@ -907,11 +983,22 @@ function renderBookChaptersBuilder() {
         for (var s = 0; s < subs.length; s++) {
             var sub = subs[s];
             if (!sub.tables) sub.tables = [];
+            var subOrient = normalizeOrientation(sub.orientation, true);
             var subLetter = String.fromCharCode(65 + (s % 26));
+            var effOrient = (subOrient === 'inherit') ? chOrient : subOrient;
+
             html += '<div class="subchapter-box">';
-            html += '<div class="builder-item-header" style="margin-bottom:5px;">' +
-                '<span style="color:#1d4ed8;">Sub-BAB ' + subLetter + '.</span>' +
-                '<button type="button" class="btn btn-xs btn-danger" onclick="removeBookSub(' + i + ',' + s + ')"><i class="fa-solid fa-xmark"></i></button></div>';
+            html += '<div class="builder-item-header" style="margin-bottom:5px;">';
+            html += '<span style="color:#1d4ed8;">Sub-BAB ' + subLetter + '.</span>';
+            html += '<div class="builder-actions">';
+            html += '<select class="orient-select' + (effOrient === 'landscape' ? ' is-land' : '') + '" title="Orientasi Halaman Sub-BAB" onchange="setBookSubOrientation(' + i + ',' + s + ',this.value)">' +
+                '<option value="inherit"' + (subOrient === 'inherit' ? ' selected' : '') + '>Ikuti BAB (' + (chOrient === 'landscape' ? 'L' : 'P') + ')</option>' +
+                '<option value="portrait"' + (subOrient === 'portrait' ? ' selected' : '') + '>Portrait</option>' +
+                '<option value="landscape"' + (subOrient === 'landscape' ? ' selected' : '') + '>Landscape</option>' +
+                '</select>';
+            html += '<button type="button" class="btn btn-xs btn-danger" onclick="removeBookSub(' + i + ',' + s + ')"><i class="fa-solid fa-xmark"></i></button>';
+            html += '</div></div>';
+
             html += '<div class="form-group" style="margin-bottom:5px;"><label>Judul Sub-BAB</label>' +
                 '<input type="text" value="' + escapeHtml(sub.judul || '') + '" oninput="getActiveBook().chapters[' + i + '].subs[' + s + '].judul=this.value; updatePreview()"></div>';
             html += '<div class="form-group" style="margin-bottom:4px;"><label>Isi Sub-BAB</label>' +
@@ -933,7 +1020,7 @@ function renderBookChaptersBuilder() {
 }
 
 function addBookChapter() {
-    getActiveBook().chapters.push({ judul: 'BAB BARU', intro: '', subs: [] });
+    getActiveBook().chapters.push({ judul: 'BAB BARU', intro: '', orientation: 'portrait', subs: [] });
     renderBookChaptersBuilder();
     updatePreview();
 }
@@ -957,7 +1044,7 @@ function moveBookChapter(idx, delta) {
 function addBookSub(chIdx) {
     var ch = getActiveBook().chapters[chIdx];
     if (!ch.subs) ch.subs = [];
-    ch.subs.push({ judul: 'Sub-BAB Baru', isi: '', tables: [] });
+    ch.subs.push({ judul: 'Sub-BAB Baru', isi: '', orientation: 'inherit', tables: [] });
     renderBookChaptersBuilder();
     updatePreview();
 }
@@ -974,6 +1061,7 @@ function addBookLampiran() {
     bk.lampirans.push({
         judul: 'Formulir / Dokumen Lampiran ' + (bk.lampirans.length + 1),
         intro: '',
+        orientation: 'portrait',
         tables: [],
         outro: ''
     });
@@ -1009,11 +1097,16 @@ function renderBookLampiransBuilder() {
     var html = '';
     for (var i = 0; i < lamps.length; i++) {
         var lp = lamps[i];
+        var orient = normalizeOrientation(lp.orientation, false);
         var lbl = lamps.length === 1 ? 'LAMPIRAN' : ('LAMPIRAN ' + getRoman(i));
         html += '<div class="builder-item">';
         html += '<div class="builder-item-header">';
         html += '<span>' + lbl + '</span>';
         html += '<div class="builder-actions">';
+        html += '<select class="orient-select' + (orient === 'landscape' ? ' is-land' : '') + '" title="Orientasi Halaman Lampiran" onchange="setBookLampiranOrientation(' + i + ',this.value)">' +
+            '<option value="portrait"' + (orient === 'portrait' ? ' selected' : '') + '>Portrait</option>' +
+            '<option value="landscape"' + (orient === 'landscape' ? ' selected' : '') + '>Landscape</option>' +
+            '</select>';
         if (i > 0) html += '<button type="button" class="btn btn-xs btn-ghost" onclick="moveBookLampiran(' + i + ',-1)"><i class="fa-solid fa-arrow-up"></i></button>';
         if (i < lamps.length - 1) html += '<button type="button" class="btn btn-xs btn-ghost" onclick="moveBookLampiran(' + i + ',1)"><i class="fa-solid fa-arrow-down"></i></button>';
         html += '<button type="button" class="btn btn-xs btn-danger" onclick="removeBookLampiran(' + i + ')"><i class="fa-solid fa-trash"></i></button>';
@@ -1088,8 +1181,9 @@ function logoImgHtml(cssClass, logoSrc) {
     return '<img src="' + logoSrc + '" alt="Logo Daerah" class="' + cssClass + '" onerror="if(!this.dataset.tried){this.dataset.tried=1;this.src=\'Lambang_Bondowoso (1).jpg\';}else{this.style.visibility=\'hidden\';}" />';
 }
 
-function parseRichTextToBlocks(rawText, useIndent) {
+function parseRichTextToBlocks(rawText, useIndent, orientation) {
     if (!rawText || !rawText.trim()) return [];
+    var orient = normalizeOrientation(orientation, false);
     var lines = rawText.replace(/\r\n/g, '\n').split('\n');
     var blocks = [];
     var i = 0;
@@ -1119,6 +1213,7 @@ function parseRichTextToBlocks(rawText, useIndent) {
             if (parsedRows.length > 0) {
                 blocks.push({
                     isTable: true,
+                    orientation: orient,
                     tableTitle: '',
                     cols: parsedRows[0],
                     rows: parsedRows.slice(1)
@@ -1132,6 +1227,7 @@ function parseRichTextToBlocks(rawText, useIndent) {
         if (listMatch) {
             var marker = listMatch[1] === '-' ? '•' : listMatch[1];
             blocks.push({
+                orientation: orient,
                 html: '<div class="doc-list-item"><span class="doc-list-num">' + escapeHtml(marker) + '</span><div class="doc-list-text">' + escapeHtml(listMatch[2]) + '</div></div>',
                 keepWithNext: false
             });
@@ -1140,6 +1236,7 @@ function parseRichTextToBlocks(rawText, useIndent) {
         }
 
         blocks.push({
+            orientation: orient,
             html: '<p class="doc-para' + (useIndent ? ' doc-para-indent' : '') + '">' + escapeHtml(line) + '</p>',
             keepWithNext: false
         });
@@ -1148,13 +1245,15 @@ function parseRichTextToBlocks(rawText, useIndent) {
     return blocks;
 }
 
-function appendDynamicTablesAsBlocks(blocks, tables) {
+function appendDynamicTablesAsBlocks(blocks, tables, orientation) {
     if (!tables || tables.length === 0) return;
+    var orient = normalizeOrientation(orientation, false);
     for (var t = 0; t < tables.length; t++) {
         var tbl = tables[t];
         if (!tbl.cols || tbl.cols.length === 0) continue;
         blocks.push({
             isTable: true,
+            orientation: orient,
             tableTitle: (tbl.judul || '').trim(),
             cols: tbl.cols,
             rows: tbl.rows || []
@@ -1163,13 +1262,18 @@ function appendDynamicTablesAsBlocks(blocks, tables) {
 }
 
 // ==========================================================================
-// MESIN PAGINASI OTOMATIS KONTINU (FIX v2.1: UKUR TINGGI AKTUAL .page-body)
+// MESIN PAGINASI OTOMATIS MULTI-ORIENTASI (ANTI-TERPOTONG & PER-SECTION)
 // ==========================================================================
 
 function createDocPageShell(options) {
     options = options || {};
+    var isLand = (options.orientation === 'landscape');
     var page = document.createElement('div');
-    page.className = 'doc-page' + (options.isCover ? ' cover-page' : '') + (options.isSK ? ' mode-sk' : '');
+    page.className = 'doc-page' +
+        (options.isCover ? ' cover-page' : '') +
+        (options.isSK ? ' mode-sk' : '') +
+        (isLand ? ' is-landscape' : '');
+    page.setAttribute('data-orientation', isLand ? 'landscape' : 'portrait');
 
     var innerHtml = '<div class="page-body"></div>';
 
@@ -1228,16 +1332,25 @@ function createTableRowElement(rowCells, colCount) {
     return tr;
 }
 
+function setPageOrientationState(pageEl, orient) {
+    var isLand = (orient === 'landscape');
+    pageEl.classList.toggle('is-landscape', isLand);
+    pageEl.setAttribute('data-orientation', isLand ? 'landscape' : 'portrait');
+}
+
 function paginateFlowBlocks(container, blocks, pageFactory) {
     var pages = [];
     var currentPage = null;
     var currentBody = null;
     var maxH = 0;
     var sectionCounter = 0;
+    var currentOrient = (blocks.length > 0 && blocks[0].orientation === 'landscape') ? 'landscape' : 'portrait';
     var anchorPageMap = {};
 
-    function openNewPage(secId) {
-        currentPage = pageFactory(pages.length);
+    function openNewPage(secId, orient) {
+        currentOrient = (orient === 'landscape') ? 'landscape' : 'portrait';
+        currentPage = pageFactory(pages.length, currentOrient);
+        setPageOrientationState(currentPage, currentOrient);
         currentPage.setAttribute('data-section-id', String(secId));
         container.appendChild(currentPage);
         currentBody = currentPage.querySelector('.page-body');
@@ -1245,22 +1358,27 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
         pages.push(currentPage);
     }
 
-    openNewPage(sectionCounter);
+    openNewPage(sectionCounter, currentOrient);
 
     for (var i = 0; i < blocks.length; i++) {
         var blk = blocks[i];
+        var blkOrient = (blk.orientation === 'landscape' || blk.orientation === 'portrait') ? blk.orientation : currentOrient;
+        var orientChanged = (blkOrient !== currentOrient);
 
-        // Pemindahan section / halaman baru HANYA terjadi jika pageBreakBefore = true
-        if (blk.pageBreakBefore) {
-            sectionCounter++;
+        // Pindah section / halaman baru HANYA jika pageBreakBefore = true ATAU terjadi perubahan orientasi halaman
+        if (blk.pageBreakBefore || orientChanged) {
+            if (blk.pageBreakBefore) sectionCounter++;
             if (currentBody.children.length > 0) {
-                openNewPage(sectionCounter);
+                openNewPage(sectionCounter, blkOrient);
             } else {
+                currentOrient = blkOrient;
+                setPageOrientationState(currentPage, currentOrient);
                 currentPage.setAttribute('data-section-id', String(sectionCounter));
+                maxH = getAvailableBodyHeight(currentPage);
             }
         }
 
-        // PENANGANAN TABEL: ALIR KONTINU, PECAH PER BARIS HANYA JIKA MELUAP KE HALAMAN BERIKUTNYA
+        // PENANGANAN TABEL: ALIR KONTINU, PECAH PER BARIS OTOMATIS DENGAN ULANG THEAD
         if (blk.isTable) {
             var cols = blk.cols || [];
             var rows = blk.rows || [];
@@ -1282,7 +1400,7 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
                 if (getCurrentBodyHeight(currentBody) > maxH && currentBody.children.length > (capNode ? 2 : 1)) {
                     if (capNode) currentBody.removeChild(capNode);
                     currentBody.removeChild(tblEl);
-                    openNewPage(sectionCounter);
+                    openNewPage(sectionCounter, currentOrient);
                     if (capNode) currentBody.appendChild(capNode);
                     currentBody.appendChild(tblEl);
                 }
@@ -1299,13 +1417,13 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
                         if (prevSiblingCount > 0) {
                             if (capNode) currentBody.removeChild(capNode);
                             currentBody.removeChild(tblEl);
-                            openNewPage(sectionCounter);
+                            openNewPage(sectionCounter, currentOrient);
                             if (capNode) currentBody.appendChild(capNode);
                             currentBody.appendChild(tblEl);
                         }
                     } else {
                         tbodyEl.removeChild(tr);
-                        openNewPage(sectionCounter);
+                        openNewPage(sectionCounter, currentOrient);
                         tblEl = createTableElementSkeleton(cols);
                         tbodyEl = tblEl.querySelector('tbody');
                         tbodyEl.appendChild(tr);
@@ -1316,13 +1434,14 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
             continue;
         }
 
-        // BLOK STANDAR: Kumpulkan grup keepWithNext (hanya heading + 1 blok langsung di bawahnya, non-tabel)
+        // BLOK STANDAR: Kumpulkan grup keepWithNext (hanya dalam orientasi yang sama, non-tabel)
         var groupEnd = i;
         while (
             blocks[groupEnd].keepWithNext &&
             groupEnd + 1 < blocks.length &&
             !blocks[groupEnd + 1].pageBreakBefore &&
-            !blocks[groupEnd + 1].isTable
+            !blocks[groupEnd + 1].isTable &&
+            ((blocks[groupEnd + 1].orientation || currentOrient) === currentOrient)
         ) {
             groupEnd++;
             if (groupEnd - i >= 2) break;
@@ -1333,7 +1452,8 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
             var wrap = document.createElement('div');
             wrap.innerHTML = blocks[g].html;
             var node = wrap.firstElementChild || wrap;
-            if (currentBody.children.length === 0 && node.classList && node.classList.contains('book-bab-header')) {
+            if (currentBody.children.length === 0 && node.classList &&
+                (node.classList.contains('book-bab-header') || node.classList.contains('book-sub-header'))) {
                 node.classList.add('is-first-on-page');
             }
             currentBody.appendChild(node);
@@ -1344,10 +1464,11 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
             for (var rm = 0; rm < insertedNodes.length; rm++) {
                 currentBody.removeChild(insertedNodes[rm].node);
             }
-            openNewPage(sectionCounter);
+            openNewPage(sectionCounter, currentOrient);
             for (var ad = 0; ad < insertedNodes.length; ad++) {
                 var n2 = insertedNodes[ad].node;
-                if (ad === 0 && n2.classList && n2.classList.contains('book-bab-header')) {
+                if (ad === 0 && n2.classList &&
+                    (n2.classList.contains('book-bab-header') || n2.classList.contains('book-sub-header'))) {
                     n2.classList.add('is-first-on-page');
                 }
                 currentBody.appendChild(n2);
@@ -1367,7 +1488,7 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
 }
 
 // ==========================================================================
-// RENDER 1: SK KEPALA PUSKESMAS (LEX SPECIALIS + CATCHWORD + MULTI-LAMPIRAN)
+// RENDER 1: SK KEPALA PUSKESMAS (NASKAH PORTRAIT + ORIENTASI PER LAMPIRAN)
 // ==========================================================================
 
 function extractLastWordForCatchword(pageBodyEl) {
@@ -1390,13 +1511,14 @@ function buildSKBlocks(idData) {
     var judulUpper = (skState.judul || '').trim().toUpperCase();
     var puskUpper = idData.puskesmas.toUpperCase();
 
-    // 1. Kop Surat Resmi (Halaman 1)
+    // 1. Kop Surat Resmi (Selalu Portrait)
     if (skState.showKop) {
         var addrHtml = '';
         if (idData.alamat1) addrHtml += '<div class="sk-kop-addr">' + escapeHtml(idData.alamat1) + '</div>';
         if (idData.alamat2) addrHtml += '<div class="sk-kop-addr">' + escapeHtml(idData.alamat2) + '</div>';
 
         blocks.push({
+            orientation: 'portrait',
             html: '<div>' +
                 '<div class="sk-kop-wrap">' +
                     logoImgHtml('sk-kop-logo', idData.logoSrc) +
@@ -1420,6 +1542,7 @@ function buildSKBlocks(idData) {
         : '';
 
     blocks.push({
+        orientation: 'portrait',
         html: '<div class="sk-title-block">' +
             '<div class="sk-title-line">KEPUTUSAN KEPALA ' + escapeHtml(puskUpper) + '</div>' +
             '<div class="sk-title-line">' + nomorPrefix + escapeHtml(nomor) + '</div>' +
@@ -1438,6 +1561,7 @@ function buildSKBlocks(idData) {
         var mText = (skState.menimbang[m] || '').trim();
         if (!mText) continue;
         blocks.push({
+            orientation: 'portrait',
             html: '<table class="sk-row-table"><tr>' +
                 '<td class="sk-col-lbl">' + (m === 0 ? 'Menimbang' : '') + '</td>' +
                 '<td class="sk-col-colon">' + (m === 0 ? ':' : '') + '</td>' +
@@ -1453,6 +1577,7 @@ function buildSKBlocks(idData) {
         var gText = (skState.mengingat[g] || '').trim();
         if (!gText) continue;
         blocks.push({
+            orientation: 'portrait',
             html: '<table class="sk-row-table"><tr>' +
                 '<td class="sk-col-lbl">' + (g === 0 ? 'Mengingat' : '') + '</td>' +
                 '<td class="sk-col-colon">' + (g === 0 ? ':' : '') + '</td>' +
@@ -1467,6 +1592,7 @@ function buildSKBlocks(idData) {
     var validMemp = skState.memperhatikan.filter(function (x) { return (x || '').trim() !== ''; });
     for (var mp = 0; mp < validMemp.length; mp++) {
         blocks.push({
+            orientation: 'portrait',
             html: '<table class="sk-row-table"><tr>' +
                 '<td class="sk-col-lbl">' + (mp === 0 ? 'Memperhatikan' : '') + '</td>' +
                 '<td class="sk-col-colon">' + (mp === 0 ? ':' : '') + '</td>' +
@@ -1479,11 +1605,13 @@ function buildSKBlocks(idData) {
 
     // 6. MEMUTUSKAN + Menetapkan
     blocks.push({
+        orientation: 'portrait',
         html: '<div class="sk-memutuskan">MEMUTUSKAN:</div>',
         keepWithNext: true
     });
 
     blocks.push({
+        orientation: 'portrait',
         html: '<table class="sk-row-table"><tr>' +
             '<td class="sk-col-lbl">Menetapkan</td>' +
             '<td class="sk-col-colon">:</td>' +
@@ -1497,6 +1625,7 @@ function buildSKBlocks(idData) {
         var dText = (skState.diktum[d] || '').trim();
         if (!dText) continue;
         blocks.push({
+            orientation: 'portrait',
             html: '<table class="sk-row-table"><tr>' +
                 '<td class="sk-col-lbl">' + getDiktumLabel(d) + '</td>' +
                 '<td class="sk-col-colon">:</td>' +
@@ -1508,6 +1637,7 @@ function buildSKBlocks(idData) {
 
     // 8. Penandatangan Naskah Utama SK (Rata Kiri Menjorok ke Kanan, Lex Specialis Tanpa Gelar & NIP)
     blocks.push({
+        orientation: 'portrait',
         html: '<div class="sk-sig-wrap">' +
             '<div class="sk-sig-box">' +
                 '<table class="sk-sig-meta-table">' +
@@ -1527,6 +1657,7 @@ function buildSKBlocks(idData) {
     if (validTemb.length > 0) {
         var tItems = validTemb.map(function (t) { return '<li>' + escapeHtml(t.trim()) + '</li>'; }).join('');
         blocks.push({
+            orientation: 'portrait',
             html: '<div class="sk-tembusan-wrap">' +
                 '<div class="sk-tembusan-title">Tembusan disampaikan kepada Yth.:</div>' +
                 '<ol class="sk-tembusan-list">' + tItems + '</ol>' +
@@ -1535,14 +1666,16 @@ function buildSKBlocks(idData) {
         });
     }
 
-    // 10. Multi-Lampiran SK (Pindah Section HANYA Antara Isi SK->Lampiran & Antar Lampiran)
+    // 10. Multi-Lampiran SK (Orientasi diatur PER LAMPIRAN; Pindah section antar Lampiran)
     var lamps = skState.lampirans || [];
     for (var li = 0; li < lamps.length; li++) {
         var lp = lamps[li];
+        var lpOrient = normalizeOrientation(lp.orientation, false);
         var lampLbl = lamps.length === 1 ? 'LAMPIRAN' : ('LAMPIRAN ' + getRoman(li));
 
         blocks.push({
             pageBreakBefore: true,
+            orientation: lpOrient,
             keepWithNext: true,
             html: '<div class="sk-lamp-header-wrap">' +
                 '<div class="sk-lamp-header-box">' +
@@ -1558,21 +1691,23 @@ function buildSKBlocks(idData) {
 
         if ((lp.judul || '').trim()) {
             blocks.push({
+                orientation: lpOrient,
                 html: '<div class="sk-lamp-title">' + escapeHtml(lp.judul.trim().toUpperCase()) + '</div>',
                 keepWithNext: false
             });
         }
 
-        var introBlocks = parseRichTextToBlocks(lp.intro, false);
+        var introBlocks = parseRichTextToBlocks(lp.intro, false, lpOrient);
         for (var ib = 0; ib < introBlocks.length; ib++) blocks.push(introBlocks[ib]);
 
-        appendDynamicTablesAsBlocks(blocks, lp.tables || []);
+        appendDynamicTablesAsBlocks(blocks, lp.tables || [], lpOrient);
 
-        var outroBlocks = parseRichTextToBlocks(lp.outro, false);
+        var outroBlocks = parseRichTextToBlocks(lp.outro, false, lpOrient);
         for (var ob = 0; ob < outroBlocks.length; ob++) blocks.push(outroBlocks[ob]);
 
         // Tanda Tangan Lampiran SK (Rata Kiri Menjorok ke Kanan, Lex Specialis Tanpa Gelar & NIP)
         blocks.push({
+            orientation: lpOrient,
             html: '<div class="sk-sig-wrap" style="margin-top:14px;">' +
                 '<div class="sk-sig-box">' +
                     '<div class="sk-sig-jabatan">KEPALA ' + escapeHtml(puskUpper) + ',</div>' +
@@ -1589,14 +1724,14 @@ function buildSKBlocks(idData) {
 
 function renderSKPreview(container, idData) {
     var blocks = buildSKBlocks(idData);
-    var result = paginateFlowBlocks(container, blocks, function (pageIdx) {
+    var result = paginateFlowBlocks(container, blocks, function (pageIdx, orient) {
         return createDocPageShell({
             isSK: true,
+            orientation: orient,
             footerText: pageIdx > 0 ? ('- ' + (pageIdx + 1) + ' -') : ''
         });
     });
 
-    // Catchword (1 kata terakhir + ...) di paling bawah kanan HANYA saat pindah halaman dalam section yang sama
     var pages = result.pages;
     for (var p = 0; p < pages.length; p++) {
         var catchEl = pages[p].querySelector('.sk-catchword');
@@ -1614,12 +1749,12 @@ function renderSKPreview(container, idData) {
 }
 
 // ==========================================================================
-// RENDER 2 & 3: PEDOMAN & PANDUAN AKREDITASI
+// RENDER 2 & 3: PEDOMAN & PANDUAN AKREDITASI (DAFTAR ISI MULTI-HALAMAN + PER-SECTION ORIENTASI)
 // ==========================================================================
 
 function buildCoverPage(book, idData) {
     var nomor = (book.nomorLengkap || '').trim() || assembleNomor(book.kodeDepan, book.noUrut, book.kodeUnit, book.tahun);
-    var page = createDocPageShell({ isCover: true });
+    var page = createDocPageShell({ isCover: true, orientation: 'portrait' });
     var body = page.querySelector('.page-body');
 
     var subtitleHtml = (book.subjudul || '').trim()
@@ -1657,10 +1792,9 @@ function buildCoverPage(book, idData) {
 
 function buildPengesahanPage(book, idData, romanPageLabel) {
     var nomor = (book.nomorLengkap || '').trim() || assembleNomor(book.kodeDepan, book.noUrut, book.kodeUnit, book.tahun);
-    var page = createDocPageShell({ footerText: romanPageLabel });
+    var page = createDocPageShell({ orientation: 'portrait', footerText: romanPageLabel });
     var body = page.querySelector('.page-body');
 
-    // Struktur 5-baris memastikan posisi Anwar Hidayat, Amd.Kep 100% sejajar dengan drg. Noeri Rustianti
     body.innerHTML =
         '<div class="front-section-title">LEMBAR PENGESAHAN</div>' +
         '<table class="pengesahan-meta-table">' +
@@ -1698,16 +1832,20 @@ function buildPengesahanPage(book, idData, romanPageLabel) {
     return page;
 }
 
-function buildKataPengantarPage(book, idData, romanPageLabel) {
-    var page = createDocPageShell({ footerText: romanPageLabel });
-    var body = page.querySelector('.page-body');
-    var paraBlocks = parseRichTextToBlocks(book.kataPengantar, true);
-    var parasHtml = paraBlocks.map(function (b) { return b.html || ''; }).join('');
+function renderKataPengantarPages(container, book, idData, startRomanNum) {
+    var blocks = [{
+        orientation: 'portrait',
+        keepWithNext: true,
+        html: '<div class="front-section-title">KATA PENGANTAR</div>'
+    }];
 
-    body.innerHTML =
-        '<div class="front-section-title">KATA PENGANTAR</div>' +
-        parasHtml +
-        '<div style="margin-top:12mm; display:flex; justify-content:flex-end;">' +
+    var paraBlocks = parseRichTextToBlocks(book.kataPengantar, true, 'portrait');
+    for (var i = 0; i < paraBlocks.length; i++) blocks.push(paraBlocks[i]);
+
+    blocks.push({
+        orientation: 'portrait',
+        keepWithNext: false,
+        html: '<div style="margin-top:12mm; display:flex; justify-content:flex-end;">' +
             '<div style="width:76mm; text-align:center; line-height:1.38;">' +
                 '<div>' + escapeHtml(idData.kota) + ', ' + escapeHtml(formatTanggalIndo(book.tanggal)) + '</div>' +
                 '<div style="font-weight:bold;">Kepala ' + escapeHtml(idData.puskesmas) + '</div>' +
@@ -1715,51 +1853,119 @@ function buildKataPengantarPage(book, idData, romanPageLabel) {
                 '<div class="pengesahan-sig-nama">' + escapeHtml(idData.kaPuskesmas) + '</div>' +
                 '<div>NIP. ' + escapeHtml(idData.nipKa) + '</div>' +
             '</div>' +
-        '</div>';
+        '</div>'
+    });
 
-    return page;
+    var res = paginateFlowBlocks(container, blocks, function (idx) {
+        return createDocPageShell({
+            orientation: 'portrait',
+            footerText: toSmallRoman(startRomanNum + idx)
+        });
+    });
+
+    return res.pages.length;
+}
+
+// PAGINASI DAFTAR ISI MULTI-HALAMAN (ANTI-TERPOTONG 100%)
+function insertPaginatedTOCPages(container, insertBeforeNode, tocEntries, startRomanNum) {
+    var createdCount = 0;
+    var currentPage = null;
+    var currentBody = null;
+    var currentTbody = null;
+    var maxH = 0;
+
+    function openTOCPage(isFirst) {
+        var romLabel = toSmallRoman(startRomanNum + createdCount);
+        currentPage = createDocPageShell({ orientation: 'portrait', footerText: romLabel });
+        if (insertBeforeNode) {
+            container.insertBefore(currentPage, insertBeforeNode);
+        } else {
+            container.appendChild(currentPage);
+        }
+        currentBody = currentPage.querySelector('.page-body');
+        maxH = getAvailableBodyHeight(currentPage);
+
+        if (isFirst) {
+            var titleDiv = document.createElement('div');
+            titleDiv.className = 'front-section-title';
+            titleDiv.textContent = 'DAFTAR ISI';
+            currentBody.appendChild(titleDiv);
+        }
+
+        var tbl = document.createElement('table');
+        tbl.className = 'toc-table';
+        tbl.innerHTML = '<tbody></tbody>';
+        currentBody.appendChild(tbl);
+        currentTbody = tbl.querySelector('tbody');
+        createdCount++;
+    }
+
+    openTOCPage(true);
+
+    for (var i = 0; i < tocEntries.length; i++) {
+        var item = tocEntries[i];
+        var tr = document.createElement('tr');
+        tr.className = item.rowClass;
+        tr.innerHTML = '<td>' + item.titleHtml + '</td><td class="toc-page-cell">' + escapeHtml(item.pageText) + '</td>';
+        currentTbody.appendChild(tr);
+
+        if (getCurrentBodyHeight(currentBody) > maxH && currentTbody.children.length > 1) {
+            currentTbody.removeChild(tr);
+            openTOCPage(false);
+            currentTbody.appendChild(tr);
+        }
+    }
+
+    return createdCount;
 }
 
 function buildBookBodyBlocks(book) {
     var blocks = [];
     var chapters = book.chapters || [];
 
-    // 1. Seluruh BAB & Sub-BAB (Pindah section HANYA antar BAB)
+    // 1. Seluruh BAB & Sub-BAB (Orientasi per BAB & per Sub-BAB; Pindah section antar BAB atau bila orientasi berubah)
     for (var i = 0; i < chapters.length; i++) {
         var ch = chapters[i];
+        var chOrient = normalizeOrientation(ch.orientation, false);
         var rom = getRoman(i);
 
         blocks.push({
             anchorId: 'bab-' + i,
+            orientation: chOrient,
             pageBreakBefore: (i > 0 && !!book.babNewPage),
             keepWithNext: true,
             html: '<div class="book-bab-header">BAB ' + rom + '<br>' + escapeHtml((ch.judul || '').trim().toUpperCase()) + '</div>'
         });
 
-        var introBlocks = parseRichTextToBlocks(ch.intro, true);
+        var introBlocks = parseRichTextToBlocks(ch.intro, true, chOrient);
         for (var ib = 0; ib < introBlocks.length; ib++) blocks.push(introBlocks[ib]);
 
         var subs = ch.subs || [];
         for (var s = 0; s < subs.length; s++) {
             var sub = subs[s];
+            var subRawOrient = normalizeOrientation(sub.orientation, true);
+            var subOrient = (subRawOrient === 'inherit') ? chOrient : subRawOrient;
             var letter = String.fromCharCode(65 + (s % 26));
+
             blocks.push({
                 anchorId: 'sub-' + i + '-' + s,
+                orientation: subOrient,
                 keepWithNext: true,
                 html: '<div class="book-sub-header">' + letter + '. ' + escapeHtml((sub.judul || '').trim()) + '</div>'
             });
 
-            var subBlocks = parseRichTextToBlocks(sub.isi, true);
+            var subBlocks = parseRichTextToBlocks(sub.isi, true, subOrient);
             for (var sb = 0; sb < subBlocks.length; sb++) blocks.push(subBlocks[sb]);
 
-            appendDynamicTablesAsBlocks(blocks, sub.tables || []);
+            appendDynamicTablesAsBlocks(blocks, sub.tables || [], subOrient);
         }
     }
 
-    // 2. Multi-Lampiran Pedoman / Panduan (Judul Rata Kiri, Pindah Section Setiap Lampiran)
+    // 2. Multi-Lampiran Pedoman / Panduan (Orientasi per Lampiran, Judul Rata Kiri, Pindah Section Setiap Lampiran)
     var lamps = book.lampirans || [];
     for (var li = 0; li < lamps.length; li++) {
         var lp = lamps[li];
+        var lpOrient = normalizeOrientation(lp.orientation, false);
         var lampLbl = lamps.length === 1 ? 'LAMPIRAN' : ('LAMPIRAN ' + getRoman(li));
         var lampTitleClean = (lp.judul || '').trim().toUpperCase();
         var lampHeaderHtml = lampTitleClean
@@ -1768,17 +1974,18 @@ function buildBookBodyBlocks(book) {
 
         blocks.push({
             anchorId: 'lamp-' + li,
+            orientation: lpOrient,
             pageBreakBefore: true,
             keepWithNext: true,
             html: '<div class="book-lamp-header">' + lampHeaderHtml + '</div>'
         });
 
-        var lIntro = parseRichTextToBlocks(lp.intro, false);
+        var lIntro = parseRichTextToBlocks(lp.intro, false, lpOrient);
         for (var k = 0; k < lIntro.length; k++) blocks.push(lIntro[k]);
 
-        appendDynamicTablesAsBlocks(blocks, lp.tables || []);
+        appendDynamicTablesAsBlocks(blocks, lp.tables || [], lpOrient);
 
-        var lOutro = parseRichTextToBlocks(lp.outro, false);
+        var lOutro = parseRichTextToBlocks(lp.outro, false, lpOrient);
         for (var k2 = 0; k2 < lOutro.length; k2++) blocks.push(lOutro[k2]);
     }
 
@@ -1789,45 +1996,42 @@ function renderBookPreview(container, book, idData) {
     var nomor = (book.nomorLengkap || '').trim() || assembleNomor(book.kodeDepan, book.noUrut, book.kodeUnit, book.tahun);
     var pageCount = 0;
 
-    // 1. Cover
+    // 1. Cover (Portrait)
     container.appendChild(buildCoverPage(book, idData));
     pageCount++;
 
-    // 2. Halaman Depan (Romawi Kecil: i, ii, iii)
+    // 2. Halaman Depan (Romawi Kecil: i, ii, iii, ...)
     var frontEntries = [];
-    var romIdx = 0;
-    var smallRomans = ['i', 'ii', 'iii', 'iv', 'v', 'vi'];
+    var romanCounter = 1;
 
     if (book.showPengesahan) {
-        var pLabel = smallRomans[romIdx++];
+        var pLabel = toSmallRoman(romanCounter++);
         container.appendChild(buildPengesahanPage(book, idData, pLabel));
-        frontEntries.push({ title: 'LEMBAR PENGESAHAN', page: pLabel });
+        frontEntries.push({ rowClass: 'toc-row-bab', titleHtml: 'LEMBAR PENGESAHAN', pageText: pLabel });
         pageCount++;
     }
 
     if (book.showKataPengantar) {
-        var kpLabel = smallRomans[romIdx++];
-        container.appendChild(buildKataPengantarPage(book, idData, kpLabel));
-        frontEntries.push({ title: 'KATA PENGANTAR', page: kpLabel });
-        pageCount++;
+        var kpStartLabel = toSmallRoman(romanCounter);
+        var kpPagesCount = renderKataPengantarPages(container, book, idData, romanCounter);
+        frontEntries.push({ rowClass: 'toc-row-bab', titleHtml: 'KATA PENGANTAR', pageText: kpStartLabel });
+        romanCounter += kpPagesCount;
+        pageCount += kpPagesCount;
     }
 
-    var tocPlaceholder = null;
+    var tocStartRoman = romanCounter;
     if (book.showDaftarIsi) {
-        var tocRomanLabel = smallRomans[romIdx++];
-        tocPlaceholder = createDocPageShell({ footerText: tocRomanLabel });
-        container.appendChild(tocPlaceholder);
-        frontEntries.push({ title: 'DAFTAR ISI', page: tocRomanLabel });
-        pageCount++;
+        frontEntries.push({ rowClass: 'toc-row-bab', titleHtml: 'DAFTAR ISI', pageText: toSmallRoman(tocStartRoman) });
     }
 
-    // 3. Isi BAB, Sub-BAB, & Lampiran (Judul + Nomor Dokumen + Nomor Halaman di FOOTER)
+    // 3. Isi BAB, Sub-BAB, & Lampiran (Penomoran Halaman Angka 1, 2, 3...)
     var judulUpper = escapeHtml((book.judul || '').trim().toUpperCase());
     var nomorSafe = escapeHtml(nomor);
     var bodyBlocks = buildBookBodyBlocks(book);
-    var bodyResult = paginateFlowBlocks(container, bodyBlocks, function (idx) {
+    var bodyResult = paginateFlowBlocks(container, bodyBlocks, function (idx, orient) {
         if (book.showFooter) {
             return createDocPageShell({
+                orientation: orient,
                 isBookFooter: true,
                 footerHtml:
                     '<span class="footer-doc-title">' + judulUpper + '</span>' +
@@ -1837,29 +2041,33 @@ function renderBookPreview(container, book, idData) {
                     '</span>'
             });
         }
-        return createDocPageShell({});
+        return createDocPageShell({ orientation: orient });
     });
 
     pageCount += bodyResult.pages.length;
 
-    // 4. Populate Daftar Isi dengan Nomor Halaman Aktual (Termasuk Lampiran)
-    if (tocPlaceholder) {
-        var tocBody = tocPlaceholder.querySelector('.page-body');
-        var tocRows = '';
-        for (var f = 0; f < frontEntries.length; f++) {
-            tocRows += '<tr class="toc-row-bab"><td>' + escapeHtml(frontEntries[f].title) + '</td><td class="toc-page-cell">' + escapeHtml(frontEntries[f].page) + '</td></tr>';
-        }
+    // 4. Sisipkan Daftar Isi Terpaginasi Multi-Halaman Tepat Sebelum Halaman Isi Pertama
+    if (book.showDaftarIsi) {
+        var allTocEntries = frontEntries.slice();
         var chapters = book.chapters || [];
         for (var i = 0; i < chapters.length; i++) {
             var ch = chapters[i];
             var babPage = bodyResult.anchorPageMap['bab-' + i] || 1;
-            tocRows += '<tr class="toc-row-bab"><td>BAB ' + getRoman(i) + ' &nbsp; ' + escapeHtml((ch.judul || '').trim().toUpperCase()) + '</td><td class="toc-page-cell">' + babPage + '</td></tr>';
+            allTocEntries.push({
+                rowClass: 'toc-row-bab',
+                titleHtml: 'BAB ' + getRoman(i) + ' &nbsp; ' + escapeHtml((ch.judul || '').trim().toUpperCase()),
+                pageText: String(babPage)
+            });
 
             var subs = ch.subs || [];
             for (var s = 0; s < subs.length; s++) {
                 var letter = String.fromCharCode(65 + (s % 26));
                 var subPage = bodyResult.anchorPageMap['sub-' + i + '-' + s] || babPage;
-                tocRows += '<tr class="toc-row-sub"><td>' + letter + '. ' + escapeHtml((subs[s].judul || '').trim()) + '</td><td class="toc-page-cell">' + subPage + '</td></tr>';
+                allTocEntries.push({
+                    rowClass: 'toc-row-sub',
+                    titleHtml: letter + '. ' + escapeHtml((subs[s].judul || '').trim()),
+                    pageText: String(subPage)
+                });
             }
         }
         var lamps = book.lampirans || [];
@@ -1867,12 +2075,16 @@ function renderBookPreview(container, book, idData) {
             var lampLbl = lamps.length === 1 ? 'LAMPIRAN' : ('LAMPIRAN ' + getRoman(li));
             var lpTitle = (lamps[li].judul || '').trim().toUpperCase();
             var lpPage = bodyResult.anchorPageMap['lamp-' + li] || 1;
-            tocRows += '<tr class="toc-row-bab"><td>' + lampLbl + (lpTitle ? ' &nbsp; ' + escapeHtml(lpTitle) : '') + '</td><td class="toc-page-cell">' + lpPage + '</td></tr>';
+            allTocEntries.push({
+                rowClass: 'toc-row-bab',
+                titleHtml: lampLbl + (lpTitle ? ' &nbsp; ' + escapeHtml(lpTitle) : ''),
+                pageText: String(lpPage)
+            });
         }
 
-        tocBody.innerHTML =
-            '<div class="front-section-title">DAFTAR ISI</div>' +
-            '<table class="toc-table"><tbody>' + tocRows + '</tbody></table>';
+        var firstBodyPage = bodyResult.pages.length > 0 ? bodyResult.pages[0] : null;
+        var tocPagesCount = insertPaginatedTOCPages(container, firstBodyPage, allTocEntries, tocStartRoman);
+        pageCount += tocPagesCount;
     }
 
     return pageCount;
@@ -1893,18 +2105,20 @@ function updatePreview() {
         totalRenderedPages = renderBookPreview(container, getActiveBook(), idData);
     }
 
+    var landCount = container.querySelectorAll('.doc-page.is-landscape').length;
     var badgeEl = document.getElementById('pageSummaryBadge');
     if (badgeEl) {
         var modeTitle = currentDocMode === 'sk' ? 'SK' : (currentDocMode === 'pedoman' ? 'Pedoman' : 'Panduan');
         var fontInfo = FONT_FAMILIES[currentFontFamily].label + ' ' + currentFontSize + 'pt';
+        var landInfo = landCount > 0 ? (' • ' + landCount + ' Land.') : '';
         var extra = currentDocMode === 'sk' ? (' • Spasi ' + skState.lineSpacing.replace('.', ',')) : '';
         badgeEl.innerHTML = '<i class="fa-solid fa-layer-group"></i> ' + totalRenderedPages +
-            ' Hal. (' + modeTitle + ' • ' + PAPER_MODES[currentPaperMode].label + ' • ' + fontInfo + extra + ')';
+            ' Hal. (' + modeTitle + ' • ' + PAPER_SIZES[currentPaperSize].label + landInfo + ' • ' + fontInfo + extra + ')';
     }
 }
 
 // ==========================================================================
-// SIMPAN & UPLOAD CSV TERSTRUKTUR & RAMAH AI (SEMUA 3 MODE + TABEL + LAMPIRAN)
+// SIMPAN & UPLOAD CSV TERSTRUKTUR v2.2 (TERMASUK ORIENTASI PER BAGIAN, KOMPATIBEL v2.1)
 // ==========================================================================
 
 function csvEscape(val) {
@@ -1949,9 +2163,10 @@ function saveToCSV() {
     lines.push(csvRow(['TIPE', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8']));
 
     var metaPairs = [
-        ['app', 'DokumenAkreditasiBuilderPro_v2.1'],
+        ['app', 'DokumenAkreditasiBuilderPro_v2.2'],
         ['docMode', currentDocMode],
-        ['paperMode', currentPaperMode],
+        ['paperSize', currentPaperSize],
+        ['paperMode', currentPaperSize + '-portrait'],
         ['fontFamily', currentFontFamily],
         ['fontSize', String(currentFontSize)],
         ['cfgPemda', document.getElementById('cfgPemda').value],
@@ -1995,7 +2210,7 @@ function saveToCSV() {
         var skLamps = skState.lampirans || [];
         for (var li = 0; li < skLamps.length; li++) {
             var lp = skLamps[li];
-            lines.push(csvRow(['SK_LAMP', String(li), lp.judul || '', lp.intro || '', lp.outro || '']));
+            lines.push(csvRow(['SK_LAMP', String(li), lp.judul || '', lp.intro || '', lp.outro || '', normalizeOrientation(lp.orientation, false)]));
             var tbls = lp.tables || [];
             for (var ti = 0; ti < tbls.length; ti++) {
                 var tb = tbls[ti];
@@ -2035,11 +2250,11 @@ function saveToCSV() {
 
         for (var chIdx = 0; chIdx < bk.chapters.length; chIdx++) {
             var ch = bk.chapters[chIdx];
-            lines.push(csvRow(['BOOK_BAB', String(chIdx), ch.judul || '', ch.intro || '']));
+            lines.push(csvRow(['BOOK_BAB', String(chIdx), ch.judul || '', ch.intro || '', normalizeOrientation(ch.orientation, false)]));
             var subs = ch.subs || [];
             for (var sIdx = 0; sIdx < subs.length; sIdx++) {
                 var sb = subs[sIdx];
-                lines.push(csvRow(['BOOK_SUB', String(chIdx), String(sIdx), sb.judul || '', sb.isi || '']));
+                lines.push(csvRow(['BOOK_SUB', String(chIdx), String(sIdx), sb.judul || '', sb.isi || '', normalizeOrientation(sb.orientation, true)]));
                 var sTbls = sb.tables || [];
                 for (var st = 0; st < sTbls.length; st++) {
                     var stb = sTbls[st];
@@ -2055,7 +2270,7 @@ function saveToCSV() {
         var bLamps = bk.lampirans || [];
         for (var bli = 0; bli < bLamps.length; bli++) {
             var blp = bLamps[bli];
-            lines.push(csvRow(['BOOK_LAMP', String(bli), blp.judul || '', blp.intro || '', blp.outro || '']));
+            lines.push(csvRow(['BOOK_LAMP', String(bli), blp.judul || '', blp.intro || '', blp.outro || '', normalizeOrientation(blp.orientation, false)]));
             var bTbls = blp.tables || [];
             for (var bti = 0; bti < bTbls.length; bti++) {
                 var btb = bTbls[bti];
@@ -2109,7 +2324,7 @@ function uploadFromCSV(event) {
 
             function ensureSKLamp(key) {
                 if (!skLampMap[key]) {
-                    skLampMap[key] = { judul: '', intro: '', outro: '', tablesMap: {}, tablesOrder: [] };
+                    skLampMap[key] = { judul: '', intro: '', outro: '', orientation: 'portrait', tablesMap: {}, tablesOrder: [] };
                     skLampOrder.push(key);
                 }
                 return skLampMap[key];
@@ -2117,7 +2332,7 @@ function uploadFromCSV(event) {
 
             function ensureBookLamp(key) {
                 if (!bookLampMap[key]) {
-                    bookLampMap[key] = { judul: '', intro: '', outro: '', tablesMap: {}, tablesOrder: [] };
+                    bookLampMap[key] = { judul: '', intro: '', outro: '', orientation: 'portrait', tablesMap: {}, tablesOrder: [] };
                     bookLampOrder.push(key);
                 }
                 return bookLampMap[key];
@@ -2145,6 +2360,7 @@ function uploadFromCSV(event) {
                 else if (tipe === 'SK_LAMP') {
                     var sl = ensureSKLamp(c[1] || String(skLampOrder.length));
                     sl.judul = c[2] || ''; sl.intro = c[3] || ''; sl.outro = c[4] || '';
+                    sl.orientation = normalizeOrientation(c[5], false);
                     valid = true;
                 }
                 else if (tipe === 'SK_LAMP_TBL_HEAD') {
@@ -2168,7 +2384,13 @@ function uploadFromCSV(event) {
                 else if (tipe === 'BOOK_META' && c[1]) { bkMeta[c[1]] = c[2] !== undefined ? c[2] : ''; valid = true; }
                 else if (tipe === 'BOOK_BAB') {
                     var bKey = c[1] || String(babOrder.length);
-                    babMap[bKey] = { judul: c[2] || '', intro: c[3] || '', subsMap: {}, subsOrder: [] };
+                    babMap[bKey] = {
+                        judul: c[2] || '',
+                        intro: c[3] || '',
+                        orientation: normalizeOrientation(c[4], false),
+                        subsMap: {},
+                        subsOrder: []
+                    };
                     babOrder.push(bKey);
                     valid = true;
                 }
@@ -2180,6 +2402,7 @@ function uploadFromCSV(event) {
                         parentBab.subsMap[sKey] = {
                             judul: isV2 ? (c[3] || '') : (c[2] || ''),
                             isi: isV2 ? (c[4] || '') : (c[3] || ''),
+                            orientation: isV2 ? normalizeOrientation(c[5], true) : 'inherit',
                             tablesMap: {},
                             tablesOrder: []
                         };
@@ -2210,6 +2433,7 @@ function uploadFromCSV(event) {
                 else if (tipe === 'BOOK_LAMP') {
                     var bl = ensureBookLamp(c[1] || String(bookLampOrder.length));
                     bl.judul = c[2] || ''; bl.intro = c[3] || ''; bl.outro = c[4] || '';
+                    bl.orientation = normalizeOrientation(c[5], false);
                     valid = true;
                 }
                 else if (tipe === 'BOOK_LAMP_TBL_HEAD') {
@@ -2242,14 +2466,23 @@ function uploadFromCSV(event) {
             }
 
             if (meta.docMode === 'sk' || meta.docMode === 'pedoman' || meta.docMode === 'panduan') currentDocMode = meta.docMode;
-            if (meta.paperMode && PAPER_MODES[meta.paperMode]) {
-                currentPaperMode = meta.paperMode;
-                applyPaperModeStyles(currentPaperMode);
+
+            // Dukung paperSize (v2.2) maupun paperMode (v2.1/v1.0)
+            var loadedSize = '';
+            if (meta.paperSize && PAPER_SIZES[meta.paperSize]) {
+                loadedSize = meta.paperSize;
+            } else if (meta.paperMode) {
+                loadedSize = (meta.paperMode.indexOf('f4') === 0) ? 'f4' : 'a4';
+            }
+            if (loadedSize) {
+                currentPaperSize = loadedSize;
+                applyPaperSizeStyles(currentPaperSize);
                 var pBtns = document.querySelectorAll('.paper-btn');
                 for (var pb = 0; pb < pBtns.length; pb++) {
-                    pBtns[pb].classList.toggle('active', pBtns[pb].getAttribute('data-mode') === currentPaperMode);
+                    pBtns[pb].classList.toggle('active', pBtns[pb].getAttribute('data-size') === currentPaperSize);
                 }
             }
+
             if (meta.fontFamily && FONT_FAMILIES[meta.fontFamily]) currentFontFamily = meta.fontFamily;
             if (meta.fontSize) currentFontSize = parseInt(meta.fontSize, 10) || 12;
             applyFontStyles();
@@ -2285,6 +2518,7 @@ function uploadFromCSV(event) {
                             judul: item.judul,
                             intro: item.intro,
                             outro: item.outro,
+                            orientation: item.orientation || 'portrait',
                             tables: item.tablesOrder.map(function (tk) { return item.tablesMap[tk]; })
                         };
                     });
@@ -2294,6 +2528,7 @@ function uploadFromCSV(event) {
                         judul: skMeta.lampJudul || '',
                         intro: skMeta.lampIntro || '',
                         outro: skMeta.lampOutro || '',
+                        orientation: 'portrait',
                         tables: legCols.length ? [{ judul: '', cols: legCols, rows: legacyLampRows }] : []
                     }];
                 } else {
@@ -2327,11 +2562,13 @@ function uploadFromCSV(event) {
                     return {
                         judul: bObj.judul,
                         intro: bObj.intro,
+                        orientation: bObj.orientation || 'portrait',
                         subs: bObj.subsOrder.map(function (sKey) {
                             var sObj = bObj.subsMap[sKey];
                             return {
                                 judul: sObj.judul,
                                 isi: sObj.isi,
+                                orientation: sObj.orientation || 'inherit',
                                 tables: sObj.tablesOrder.map(function (tk) { return sObj.tablesMap[tk]; })
                             };
                         })
@@ -2344,6 +2581,7 @@ function uploadFromCSV(event) {
                         judul: lObj.judul,
                         intro: lObj.intro,
                         outro: lObj.outro,
+                        orientation: lObj.orientation || 'portrait',
                         tables: lObj.tablesOrder.map(function (tk) { return lObj.tablesMap[tk]; })
                     };
                 });
