@@ -11,7 +11,7 @@
     --success-hover: #059669;
     --danger: #ef4444;
 
-    /* Dimensi kertas aktif (diatur otomatis oleh JS) */
+    /* Dimensi kertas dasar Portrait (diperbarui otomatis oleh JS untuk A4 / F4) */
     --page-w: 210mm;
     --page-h: 297mm;
 
@@ -207,7 +207,7 @@ body {
 /* LAYOUT UTAMA */
 .main-container {
     display: grid;
-    grid-template-columns: 465px 1fr;
+    grid-template-columns: 470px 1fr;
     gap: 1.5rem;
     padding: 1.5rem;
     max-width: 1920px;
@@ -451,12 +451,34 @@ input:focus, select:focus, textarea:focus {
     align-items: center;
     color: var(--primary);
     gap: 6px;
+    flex-wrap: wrap;
 }
 
 .builder-actions {
     display: flex;
+    align-items: center;
     gap: 4px;
     flex-shrink: 0;
+}
+
+/* PILIHAN ORIENTASI PER BAGIAN (BAB / SUB-BAB / LAMPIRAN) */
+.orient-select {
+    width: auto !important;
+    padding: 2px 6px !important;
+    font-size: 0.7rem !important;
+    font-weight: 600;
+    border: 1px solid #93c5fd;
+    background: #eff6ff;
+    color: #1e40af;
+    border-radius: 5px;
+    cursor: pointer;
+    height: 24px;
+}
+
+.orient-select.is-land {
+    border-color: #f59e0b;
+    background: #fffbeb;
+    color: #b45309;
 }
 
 .subchapter-box {
@@ -528,7 +550,7 @@ input:focus, select:focus, textarea:focus {
     min-height: calc(100vh - 110px);
 }
 
-/* LEMBAR DOKUMEN PRESISI CETAK */
+/* LEMBAR DOKUMEN PRESISI CETAK (PORTRAIT DEFAULT + LANDSCAPE PER BAGIAN) */
 .doc-page {
     background: #ffffff;
     width: var(--page-w);
@@ -546,6 +568,13 @@ input:focus, select:focus, textarea:focus {
     flex-shrink: 0;
 }
 
+.doc-page.is-landscape {
+    width: var(--page-h);
+    height: var(--page-w);
+    min-width: var(--page-h);
+    padding: 15mm 18mm 15mm 20mm;
+}
+
 .doc-page,
 .doc-page * {
     font-family: var(--doc-font-family);
@@ -556,7 +585,7 @@ input:focus, select:focus, textarea:focus {
     padding: 18mm 20mm 18mm 24mm;
 }
 
-/* FIX UTAMA PAGINASI: .page-body WAJIB mengikuti tinggi konten aktual (bukan flex:1) */
+/* .page-body WAJIB mengikuti tinggi konten aktual agar paginasi akurat */
 .page-body {
     width: 100%;
     flex: 0 0 auto;
@@ -960,7 +989,7 @@ input:focus, select:focus, textarea:focus {
     font-size: calc(var(--doc-font-size) + 1pt);
     font-weight: bold;
     text-transform: uppercase;
-    margin-bottom: 10mm;
+    margin-bottom: 8mm;
 }
 
 .pengesahan-meta-table {
@@ -1001,25 +1030,34 @@ input:focus, select:focus, textarea:focus {
     text-decoration: underline;
 }
 
+/* DAFTAR ISI MULTI-HALAMAN ANTI-TERPOTONG */
 .toc-table {
     width: 100%;
     border-collapse: collapse;
+    table-layout: fixed;
 }
 
 .toc-table td {
-    padding: 3px 0;
+    padding: 2.5px 0;
     font-size: var(--doc-font-size);
-    line-height: 1.38;
+    line-height: 1.34;
     vertical-align: bottom;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
 }
 
 .toc-row-bab td {
     font-weight: bold;
-    padding-top: 6px;
+    padding-top: 5px;
 }
 
 .toc-row-sub td:first-child {
-    padding-left: 10mm;
+    padding-left: 9mm;
+    padding-right: 6mm;
+}
+
+.toc-row-bab td:first-child {
+    padding-right: 6mm;
 }
 
 .toc-page-cell {
@@ -1062,11 +1100,17 @@ input:focus, select:focus, textarea:focus {
     margin-bottom: 2mm;
 }
 
+.book-sub-header.is-first-on-page {
+    margin-top: 0;
+}
+
 .doc-para {
     text-align: justify;
     margin-bottom: 2.3mm;
     line-height: inherit;
     white-space: pre-line;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
 }
 
 .doc-para-indent {
@@ -1126,13 +1170,13 @@ input:focus, select:focus, textarea:focus {
     font-weight: bold;
 }
 
-/* MEDIA PRINT PRESISI TANPA HALAMAN KOSONG TAMBAHAN */
+/* MEDIA PRINT PRESISI MENDUKUNG CAMPURAN PORTRAIT & LANDSCAPE PER HALAMAN */
 @media print {
     html, body {
         background: #ffffff !important;
         margin: 0 !important;
         padding: 0 !important;
-        width: var(--page-w) !important;
+        width: auto !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
     }
@@ -1165,10 +1209,21 @@ input:focus, select:focus, textarea:focus {
     .doc-page {
         box-shadow: none !important;
         margin: 0 !important;
+        overflow: hidden !important;
+    }
+
+    .doc-page:not(.is-landscape) {
+        page: portrait-page;
         width: var(--page-w) !important;
         min-width: var(--page-w) !important;
         height: calc(var(--page-h) - 0.3mm) !important;
-        overflow: hidden !important;
+    }
+
+    .doc-page.is-landscape {
+        page: landscape-page;
+        width: var(--page-h) !important;
+        min-width: var(--page-h) !important;
+        height: calc(var(--page-w) - 0.3mm) !important;
     }
 
     .doc-page:not(:last-child) {
