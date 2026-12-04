@@ -1,14 +1,13 @@
 // ==========================================================================
-// Dokumen Akreditasi Puskesmas Builder Pro v2.2 by Anwar Hidayat
+// Dokumen Akreditasi Puskesmas Builder Pro v2.3 by Anwar Hidayat
 // 3-in-1 Generator:
-// 1. SK Kepala Puskesmas (Lex Specialis, Spasi 1/1.5, Catchword, Multi-Lampiran)
-// 2. Pedoman Akreditasi (Cover, Pengesahan Sejajar, Footer, Tabel Sub-BAB, Multi-Lampiran)
-// 3. Panduan Akreditasi (Cover, Pengesahan Sejajar, Footer, Tabel Sub-BAB, Multi-Lampiran)
-// Update v2.2:
-// - Daftar Isi & Kata Pengantar terpaginasi otomatis multi-halaman (anti-terpotong)
+// 1. SK Kepala Puskesmas (Lex Specialis, Spasi 1/1.5, Catchword Hal. Berikutnya, Multi-Lampiran)
+// 2. Pedoman Akreditasi (Cover, Pengesahan Sejajar, Daftar Isi Multi-Hal, Footer, Tabel Sub-BAB, Multi-Lampiran)
+// 3. Panduan Akreditasi (Cover, Pengesahan Sejajar, Daftar Isi Multi-Hal, Footer, Tabel Sub-BAB, Multi-Lampiran)
+// Update v2.3:
+// - Catchword SK mengambil kata PERTAMA halaman berikutnya (+ 1 kata di belakangnya bila diawali numbering/angka-huruf, mis. "4. Peraturan...")
 // - Orientasi Portrait / Landscape per bagian (SK: Per Lampiran; Pedoman & Panduan: Per BAB, Per Sub-BAB, & Per Lampiran)
-// - Dukungan penuh cetak PDF campuran Portrait & Landscape (@page named pages)
-// - CSV v2.2 menyimpan orientasi tiap bagian & 100% kompatibel mundur dengan CSV v2.1
+// - Format CSV v2.3 menyertakan orientasi per bagian & 100% kompatibel mundur dengan CSV v2.1/v2.2
 // ==========================================================================
 
 var PAPER_SIZES = {
@@ -1488,21 +1487,46 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
 }
 
 // ==========================================================================
-// RENDER 1: SK KEPALA PUSKESMAS (NASKAH PORTRAIT + ORIENTASI PER LAMPIRAN)
+// RENDER 1: SK KEPALA PUSKESMAS (CATCHWORD KATA PERTAMA HALAMAN BERIKUTNYA)
 // ==========================================================================
 
-function extractLastWordForCatchword(pageBodyEl) {
-    if (!pageBodyEl) return '';
-    var txt = (pageBodyEl.innerText || pageBodyEl.textContent || '').trim();
+function isNumberingToken(tok) {
+    if (!tok) return false;
+    // Mendeteksi angka urutan (1., 4., 12), angka+huruf (4a., 4a, 1b)), bentuk kurung ((1), (a)), atau huruf urutan tunggal (a., b., a))
+    return /^\(?\d{1,3}[a-zA-Z]?\)?[.)]?$/.test(tok) || /^\(?[a-zA-Z]\)?[.)]$/.test(tok);
+}
+
+function cleanCatchwordWord(tok) {
+    return String(tok || '').replace(/^[\(\[\{"'“‘]+|[\.,;:!\?\)\]\}""'’]+$/g, '');
+}
+
+function extractFirstWordForCatchword(nextPageBodyEl) {
+    if (!nextPageBodyEl) return '';
+    var txt = (nextPageBodyEl.innerText || nextPageBodyEl.textContent || '').trim();
     if (!txt) return '';
-    var tokens = txt.split(/\s+/);
-    for (var i = tokens.length - 1; i >= 0; i--) {
-        var cleaned = tokens[i].replace(/^[\(\[\{"'“‘]+|[\.,;:!\?\)\]\}""'’]+$/g, '');
-        if (cleaned && /[A-Za-z0-9\u00C0-\u024F]/.test(cleaned)) {
-            return cleaned + '...';
-        }
+
+    var rawTokens = txt.split(/\s+/);
+    var tokens = [];
+    for (var i = 0; i < rawTokens.length; i++) {
+        var t = rawTokens[i].trim();
+        if (!t) continue;
+        // Lewati token tanda baca murni (mis. ":" atau "-" atau "•")
+        if (!/[A-Za-z0-9\u00C0-\u024F]/.test(t)) continue;
+        tokens.push(t);
     }
-    return '';
+    if (tokens.length === 0) return '';
+
+    var firstTok = tokens[0];
+    if (isNumberingToken(firstTok)) {
+        if (tokens.length >= 2) {
+            var nextWord = cleanCatchwordWord(tokens[1]) || tokens[1];
+            return firstTok + ' ' + nextWord + '...';
+        }
+        return firstTok + '...';
+    }
+
+    var firstWord = cleanCatchwordWord(firstTok) || firstTok;
+    return firstWord + '...';
 }
 
 function buildSKBlocks(idData) {
@@ -1732,6 +1756,7 @@ function renderSKPreview(container, idData) {
         });
     });
 
+    // Catchword (kata pertama halaman berikutnya + ...; jika diawali numbering/angka-huruf maka digabung 1 kata di belakangnya)
     var pages = result.pages;
     for (var p = 0; p < pages.length; p++) {
         var catchEl = pages[p].querySelector('.sk-catchword');
@@ -1739,7 +1764,7 @@ function renderSKPreview(container, idData) {
         var hasNextSameSection = (p < pages.length - 1) &&
             (pages[p].getAttribute('data-section-id') === pages[p + 1].getAttribute('data-section-id'));
         if (hasNextSameSection) {
-            catchEl.textContent = extractLastWordForCatchword(pages[p].querySelector('.page-body'));
+            catchEl.textContent = extractFirstWordForCatchword(pages[p + 1].querySelector('.page-body'));
         } else {
             catchEl.innerHTML = '&nbsp;';
         }
@@ -2118,7 +2143,7 @@ function updatePreview() {
 }
 
 // ==========================================================================
-// SIMPAN & UPLOAD CSV TERSTRUKTUR v2.2 (TERMASUK ORIENTASI PER BAGIAN, KOMPATIBEL v2.1)
+// SIMPAN & UPLOAD CSV TERSTRUKTUR v2.3 (TERMASUK ORIENTASI PER BAGIAN)
 // ==========================================================================
 
 function csvEscape(val) {
@@ -2163,7 +2188,7 @@ function saveToCSV() {
     lines.push(csvRow(['TIPE', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8']));
 
     var metaPairs = [
-        ['app', 'DokumenAkreditasiBuilderPro_v2.2'],
+        ['app', 'DokumenAkreditasiBuilderPro_v2.3'],
         ['docMode', currentDocMode],
         ['paperSize', currentPaperSize],
         ['paperMode', currentPaperSize + '-portrait'],
@@ -2467,7 +2492,7 @@ function uploadFromCSV(event) {
 
             if (meta.docMode === 'sk' || meta.docMode === 'pedoman' || meta.docMode === 'panduan') currentDocMode = meta.docMode;
 
-            // Dukung paperSize (v2.2) maupun paperMode (v2.1/v1.0)
+            // Dukung paperSize (v2.2/v2.3) maupun paperMode (v2.1/v1.0)
             var loadedSize = '';
             if (meta.paperSize && PAPER_SIZES[meta.paperSize]) {
                 loadedSize = meta.paperSize;
