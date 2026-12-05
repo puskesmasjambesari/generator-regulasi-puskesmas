@@ -897,7 +897,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* ============================================================ */
-/* AREA PREVIEW — FIX SCROLL LANDSCAPE, ZOOM, & AUTO-SOROT      */
+/* AREA PREVIEW — FIX SCROLL LANDSCAPE, ZOOM, & AUTO-SCROLL     */
 /* ============================================================ */
 .preview-area {
     display: flex;
@@ -943,17 +943,9 @@ input:focus, select:focus, textarea:focus {
     transform-origin: top left;
 }
 
-/* SOROTAN HALAMAN & BAGIAN YANG SEDANG DIEDIT DI SIDEBAR */
+/* PENANDA HALUS HANYA DI LUAR TEPI KERTAS (ISI DOKUMEN TETAP 100% PUTIH BERSIH) */
 .page-zoom-slot.preview-page-active {
-    box-shadow: 0 0 0 3px #2563eb, 0 12px 28px rgba(37, 99, 235, 0.28);
-}
-
-.preview-focus-highlight {
-    background-color: rgba(254, 240, 138, 0.45) !important;
-    outline: 1.5px solid rgba(37, 99, 235, 0.72);
-    outline-offset: 2px;
-    border-radius: 3px;
-    transition: background-color 0.35s ease, outline-color 0.35s ease;
+    box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.65), 0 12px 26px rgba(37, 99, 235, 0.22);
 }
 
 /* LEMBAR DOKUMEN PRESISI CETAK (PORTRAIT DEFAULT + LANDSCAPE PER BAGIAN) */
@@ -1560,7 +1552,7 @@ input:focus, select:focus, textarea:focus {
     font-weight: bold;
 }
 
-/* MEDIA PRINT PRESISI: RESET ZOOM, HILANGKAN SOROTAN, & DUKUNG CAMPURAN PORTRAIT/LANDSCAPE */
+/* MEDIA PRINT PRESISI: RESET ZOOM, HILANGKAN PENANDA LUAR, & DUKUNG CAMPURAN PORTRAIT/LANDSCAPE */
 @media print {
     html, body {
         background: #ffffff !important;
@@ -1605,11 +1597,6 @@ input:focus, select:focus, textarea:focus {
         padding: 0 !important;
         overflow: visible !important;
         box-shadow: none !important;
-    }
-
-    .preview-focus-highlight {
-        background-color: transparent !important;
-        outline: none !important;
     }
 
     .page-zoom-slot:not(:last-child) {
