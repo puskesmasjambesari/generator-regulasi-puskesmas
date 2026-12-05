@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dokumen Akreditasi Puskesmas Builder Pro v2.4 by Anwar Hidayat</title>
+    <title>Dokumen Akreditasi Puskesmas Builder Pro v2.5 by Anwar Hidayat</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=2.4">
+    <link rel="stylesheet" href="style.css?v=2.5">
     <style id="dynamicPagePrintStyle">
         @page { size: 210mm 297mm; margin: 0; }
         @page portrait-page { size: 210mm 297mm; margin: 0; }
@@ -19,7 +19,7 @@
         <div class="brand">
             <i class="fa-solid fa-file-signature"></i>
             <div>
-                <span class="brand-title">Dokumen Akreditasi Builder Pro v2.4 by Anwar Hidayat</span>
+                <span class="brand-title">Dokumen Akreditasi Builder Pro v2.5 by Anwar Hidayat</span>
                 <span class="brand-sub">Generator SK Kepala Puskesmas (Lex Specialis), Pedoman &amp; Panduan Akreditasi FKTP + AI Assistant</span>
             </div>
         </div>
@@ -96,6 +96,18 @@
 
     <main class="main-container">
         <aside class="sidebar no-print">
+            <!-- SATU-SATUNYA TOMBOL AI ASSISTANT DI AWAL SIDEBAR (MEMBUKA MODAL POP-UP) -->
+            <div class="ai-launch-card">
+                <button type="button" class="btn-ai-launch" id="btnOpenAIModal" onclick="openAIModal()">
+                    <span class="ai-launch-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+                    <span class="ai-launch-text">
+                        <strong>AI Assistant (Gemini)</strong>
+                        <small>Buat SK / Pedoman / Panduan Baru &amp; Review Feedback</small>
+                    </span>
+                    <span class="ai-launch-arrow"><i class="fa-solid fa-arrow-up-right-from-square"></i></span>
+                </button>
+            </div>
+
             <!-- KARTU SIMPAN / MUAT CSV CEPAT -->
             <div class="card">
                 <div class="card-header"><i class="fa-solid fa-database"></i> Manajemen Berkas Draf (CSV)</div>
@@ -109,71 +121,6 @@
                         </button>
                     </div>
                     <small class="help-text">Seluruh isian SK, Pedoman, maupun Panduan (termasuk orientasi Portrait/Landscape per bagian, tabel sub-bab &amp; multi-lampiran) terekam utuh di CSV.</small>
-                </div>
-            </div>
-
-            <!-- KARTU AI ASSISTANT (GEMINI VIA CLOUDFLARE WORKERS) -->
-            <div class="card ai-card" id="cardAIAssistant">
-                <div class="card-header ai-card-header">
-                    <div class="ai-header-left">
-                        <i class="fa-solid fa-wand-magic-sparkles"></i>
-                        <span>AI Assistant (Gemini Secure)</span>
-                    </div>
-                    <div class="ai-header-right">
-                        <span class="ai-quota-pill" id="aiQuotaBadge" title="Sisa kuota harian perangkat">Kuota: -</span>
-                        <button type="button" class="btn btn-xs btn-ghost" onclick="toggleAIConfigBox()" title="Pengaturan URL Worker &amp; Token Akses">
-                            <i class="fa-solid fa-gear"></i>
-                        </button>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <!-- PANEL PENGATURAN WORKER (TERSIMPAN LOKAL DI BROWSER, API KEY TETAP DI SECRET CLOUDFLARE) -->
-                    <div id="aiConfigBox" class="ai-config-box">
-                        <div class="form-group" style="margin-bottom:6px;">
-                            <label>URL Cloudflare Worker</label>
-                            <input type="url" id="aiWorkerUrl" placeholder="https://nama-worker.akun.workers.dev" oninput="saveAIConfig()">
-                        </div>
-                        <div class="form-group" style="margin-bottom:6px;">
-                            <label>Token Akses Tim (X-App-Token — Bukan API Key Gemini)</label>
-                            <div class="inline-token-wrap">
-                                <input type="password" id="aiAccessToken" placeholder="Masukkan token akses tim..." oninput="saveAIConfig()">
-                                <button type="button" class="btn btn-xs btn-ghost" onclick="toggleAITokenVisibility()" title="Tampilkan/Sembunyikan Token">
-                                    <i class="fa-solid fa-eye" id="iconToggleToken"></i>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="form-row" style="gap:6px;">
-                            <button type="button" class="btn btn-sm btn-outline" onclick="testAIConnection()">
-                                <i class="fa-solid fa-plug-circle-check"></i> Tes Koneksi
-                            </button>
-                            <button type="button" class="btn btn-sm btn-ghost" onclick="toggleAIConfigBox(false)">
-                                <i class="fa-solid fa-chevron-up"></i> Sembunyikan
-                            </button>
-                        </div>
-                        <small class="help-text">API Key Gemini disimpan aman sebagai <strong>Secret</strong> di Cloudflare Workers dan tidak pernah muncul di kode halaman ini.</small>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom:7px;">
-                        <label>Konteks / Instruksi Tambahan untuk AI (Opsional)</label>
-                        <textarea id="aiPromptContext" rows="2" placeholder="Contoh: Fokus layanan rawat inap ILP 5 klaster, sesuaikan dengan Permenkes 19/2024 dan Standar Akreditasi Puskesmas..."></textarea>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom:8px;">
-                        <label>Berkas Referensi AI (Opsional — PDF/TXT/CSV/MD, maks. 4 MB)</label>
-                        <div class="ai-file-row">
-                            <input type="file" id="inpAIRefFile" accept=".pdf,.txt,.csv,.md,image/png,image/jpeg,image/webp" onchange="handleAIRefFileUpload(event)">
-                            <button type="button" class="btn btn-xs btn-danger" id="btnClearAIRef" style="display:none;" onclick="clearAIRefFile()" title="Hapus berkas referensi">
-                                <i class="fa-solid fa-xmark"></i>
-                            </button>
-                        </div>
-                        <small class="help-text" id="aiRefFileInfo">Belum ada berkas referensi terlampir.</small>
-                    </div>
-
-                    <button type="button" class="btn btn-ai" id="btnAIGenerateFull" onclick="aiGenerateFullDocument()">
-                        <i class="fa-solid fa-sparkles"></i> <span id="btnAIGenerateFullLabel">Generate Draf SK Lengkap (AI)</span>
-                    </button>
-
-                    <div id="aiStatusBox" class="ai-status-box" style="display:none;"></div>
                 </div>
             </div>
 
@@ -293,10 +240,7 @@
                     <hr class="divider">
                     <div class="section-head-inline">
                         <label class="section-label">1. Konsiderans: Menimbang (a, b, c...)</label>
-                        <div class="builder-actions">
-                            <button type="button" class="btn btn-xs btn-ai-mini" onclick="aiAssistSKSection('menimbang')" title="Susun Konsiderans Menimbang (Filosofis, Sosiologis, Yuridis) dengan AI"><i class="fa-solid fa-wand-magic-sparkles"></i> AI</button>
-                            <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addSKListItem('menimbang')"><i class="fa-solid fa-plus"></i> Tambah</button>
-                        </div>
+                        <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addSKListItem('menimbang')"><i class="fa-solid fa-plus"></i> Tambah</button>
                     </div>
                     <small class="help-text" style="margin-bottom:8px;">Default mencakup 3 unsur wajib: <strong>Filosofis (a)</strong>, <strong>Sosiologis (b)</strong>, dan <strong>Yuridis (c)</strong>. Diawali kata <code>bahwa</code> dan diakhiri <code>;</code>.</small>
                     <div id="skMenimbangContainer"></div>
@@ -304,10 +248,7 @@
                     <hr class="divider">
                     <div class="section-head-inline">
                         <label class="section-label">2. Dasar Hukum: Mengingat (1, 2, 3...)</label>
-                        <div class="builder-actions">
-                            <button type="button" class="btn btn-xs btn-ai-mini" onclick="aiAssistSKSection('mengingat')" title="Susun Dasar Hukum Mengingat terbaru sesuai hierarki dengan AI"><i class="fa-solid fa-wand-magic-sparkles"></i> AI</button>
-                            <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addSKListItem('mengingat')"><i class="fa-solid fa-plus"></i> Tambah</button>
-                        </div>
+                        <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addSKListItem('mengingat')"><i class="fa-solid fa-plus"></i> Tambah</button>
                     </div>
                     <small class="help-text" style="margin-bottom:8px;">Susun berurutan dari hierarki tertinggi (UU, PP, Perpres, Permenkes, Perda, Perbup).</small>
                     <div id="skMengingatContainer"></div>
@@ -322,10 +263,7 @@
                     <hr class="divider">
                     <div class="section-head-inline">
                         <label class="section-label">4. Diktum (KESATU, KEDUA, ...)</label>
-                        <div class="builder-actions">
-                            <button type="button" class="btn btn-xs btn-ai-mini" onclick="aiAssistSKSection('diktum')" title="Susun Diktum KESATU s.d. penutup dengan AI"><i class="fa-solid fa-wand-magic-sparkles"></i> AI</button>
-                            <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addSKListItem('diktum')"><i class="fa-solid fa-plus"></i> Tambah</button>
-                        </div>
+                        <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addSKListItem('diktum')"><i class="fa-solid fa-plus"></i> Tambah</button>
                     </div>
                     <div id="skDiktumContainer"></div>
 
@@ -339,10 +277,7 @@
                     <hr class="divider">
                     <div class="section-head-inline" style="margin-bottom:6px;">
                         <label class="section-label">6. Lampiran Keputusan (Multi-Lampiran)</label>
-                        <div class="builder-actions">
-                            <button type="button" class="btn btn-xs btn-ai-mini" onclick="aiAssistSKSection('lampiran')" title="Tambahkan Lampiran SK lengkap dengan tabel oleh AI"><i class="fa-solid fa-wand-magic-sparkles"></i> AI</button>
-                            <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addSKLampiran()"><i class="fa-solid fa-plus-circle"></i> Tambah</button>
-                        </div>
+                        <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addSKLampiran()"><i class="fa-solid fa-plus-circle"></i> Tambah Lampiran</button>
                     </div>
                     <small class="help-text" style="margin-bottom:8px;">Naskah utama SK selalu Portrait. Setiap Lampiran dapat diatur orientasinya secara terpisah (<strong>Portrait / Landscape</strong>), tersimpan otomatis di CSV, dan otomatis pindah section antar Lampiran.</small>
                     <div id="skLampiransContainer"></div>
@@ -457,11 +392,8 @@
                     </div>
 
                     <div id="bookKataPengantarWrap" style="margin-top:8px;">
-                        <div class="section-head-inline" style="margin-bottom:4px;">
-                            <label style="font-size:0.78rem; font-weight:600; color:var(--text);">Isi Kata Pengantar</label>
-                            <button type="button" class="btn btn-xs btn-ai-mini" onclick="aiAssistBookKataPengantar()" title="Buat Kata Pengantar dengan AI"><i class="fa-solid fa-wand-magic-sparkles"></i> AI</button>
-                        </div>
                         <div class="form-group">
+                            <label>Isi Kata Pengantar</label>
                             <textarea id="bookKataPengantar" rows="4" oninput="getActiveBook().kataPengantar=this.value; updatePreview()"></textarea>
                         </div>
                     </div>
@@ -473,18 +405,15 @@
                             <i class="fa-solid fa-plus-circle"></i> Tambah BAB
                         </button>
                     </div>
-                    <small class="help-text" style="margin-bottom:10px;">Orientasi halaman (<strong>Portrait / Landscape</strong>) dan tombol <strong>AI</strong> tersedia langsung pada setiap BAB dan Sub-BAB. Tiap Sub-BAB mendukung tombol <strong>+ Tambah Tabel</strong> interaktif.</small>
+                    <small class="help-text" style="margin-bottom:10px;">Orientasi halaman (<strong>Portrait / Landscape</strong>) dapat diatur langsung per BAB dan per Sub-BAB. Tiap Sub-BAB mendukung tombol <strong>+ Tambah Tabel</strong> interaktif serta daftar bernomor (<code>1. </code>, <code>a. </code>, <code>- </code>).</small>
                     <div id="bookChaptersContainer"></div>
 
                     <hr class="divider">
                     <div class="section-head-inline" style="margin-bottom:6px;">
                         <label class="section-label">Lampiran Dokumen (Multi-Lampiran)</label>
-                        <div class="builder-actions">
-                            <button type="button" class="btn btn-xs btn-ai-mini" onclick="aiAssistBookLampiran()" title="Tambah Lampiran beserta tabel oleh AI"><i class="fa-solid fa-wand-magic-sparkles"></i> AI</button>
-                            <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addBookLampiran()">
-                                <i class="fa-solid fa-plus-circle"></i> Tambah
-                            </button>
-                        </div>
+                        <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addBookLampiran()">
+                            <i class="fa-solid fa-plus-circle"></i> Tambah Lampiran
+                        </button>
                     </div>
                     <small class="help-text" style="margin-bottom:8px;">Setiap lampiran memiliki pengaturan orientasi sendiri (<strong>Portrait / Landscape</strong>), judul rata kiri, masuk Daftar Isi otomatis, dan mendukung penambahan tabel dinamis.</small>
                     <div id="bookLampiransContainer"></div>
@@ -498,6 +427,143 @@
         <section class="preview-area" id="previewAreaContainer"></section>
     </main>
 
-    <script src="script.js?v=2.4"></script>
+    <!-- ==================================================================== -->
+    <!-- MODAL POP-UP AI ASSISTANT (BUAT DOKUMEN BARU & FEEDBACK / REVISI)    -->
+    <!-- ==================================================================== -->
+    <div id="aiModalOverlay" class="ai-modal-overlay no-print" style="display:none;" onclick="onAIModalOverlayClick(event)">
+        <div class="ai-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+            <!-- HEADER MODAL -->
+            <div class="ai-modal-header">
+                <div class="ai-modal-title-wrap">
+                    <span class="ai-modal-logo"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+                    <div>
+                        <h3 id="aiModalTitle">AI Assistant Dokumen Akreditasi</h3>
+                        <span class="ai-modal-sub" id="aiModalDocBadge">Didukung Gemini API via Cloudflare Workers (Aman &amp; Terbatas Kuota)</span>
+                    </div>
+                </div>
+                <div class="ai-modal-header-actions">
+                    <span class="ai-quota-pill" id="aiQuotaBadge" title="Sisa kuota harian perangkat">Kuota: -</span>
+                    <button type="button" class="btn btn-xs btn-ghost" onclick="toggleAIConfigBox()" title="Pengaturan URL Worker &amp; Token Akses">
+                        <i class="fa-solid fa-gear"></i> Pengaturan
+                    </button>
+                    <button type="button" class="ai-modal-close" onclick="closeAIModal()" aria-label="Tutup">&times;</button>
+                </div>
+            </div>
+
+            <!-- PANEL PENGATURAN WORKER (OPSIONAL — SUDAH TERISI DEFAULT OTOMATIS) -->
+            <div id="aiConfigBox" class="ai-modal-config" style="display:none;">
+                <div class="ai-config-grid">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>URL Cloudflare Worker</label>
+                        <input type="url" id="aiWorkerUrl" value="https://puskesmas-regulasi-ai.sip-puskesmas-jambesari.workers.dev" oninput="saveAIConfig()">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Token Akses Tim (X-App-Token)</label>
+                        <div class="inline-token-wrap">
+                            <input type="password" id="aiAccessToken" value="Jambesari_2026" oninput="saveAIConfig()">
+                            <button type="button" class="btn btn-xs btn-ghost" onclick="toggleAITokenVisibility()" title="Tampilkan/Sembunyikan Token">
+                                <i class="fa-solid fa-eye" id="iconToggleToken"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="ai-config-actions">
+                    <button type="button" class="btn btn-xs btn-outline" style="width:auto;" onclick="testAIConnection()">
+                        <i class="fa-solid fa-plug-circle-check"></i> Tes Koneksi Worker
+                    </button>
+                    <button type="button" class="btn btn-xs btn-ghost" style="width:auto;" onclick="resetAIConfigDefault()">
+                        <i class="fa-solid fa-rotate-left"></i> Reset Default
+                    </button>
+                    <button type="button" class="btn btn-xs btn-ghost" style="width:auto; margin-left:auto;" onclick="toggleAIConfigBox(false)">
+                        <i class="fa-solid fa-chevron-up"></i> Sembunyikan
+                    </button>
+                </div>
+                <small class="help-text">API Key Gemini tersimpan sebagai <strong>Secret</strong> di Cloudflare Workers dan tidak pernah tampil di sisi browser.</small>
+            </div>
+
+            <!-- TAB MODE INTERAKSI MODAL -->
+            <div class="ai-modal-tabs" role="tablist">
+                <button type="button" class="ai-tab-btn active" data-tab="create" onclick="setAIModalTab('create')">
+                    <i class="fa-solid fa-file-circle-plus"></i> Buat Dokumen Baru
+                </button>
+                <button type="button" class="ai-tab-btn" data-tab="feedback" onclick="setAIModalTab('feedback')">
+                    <i class="fa-solid fa-magnifying-glass-chart"></i> Feedback &amp; Revisi Dokumen Aktif
+                </button>
+            </div>
+
+            <!-- ISI MODAL -->
+            <div class="ai-modal-body">
+                <!-- AREA UPLOAD FILE REFERENSI BERSAMA (DRAG & DROP / KLIK, MAKS. 4 MB) -->
+                <div class="ai-upload-section">
+                    <label class="ai-section-lbl"><i class="fa-solid fa-paperclip"></i> Unggah Berkas Referensi (Opsional — PDF, TXT, CSV, MD, Gambar, maks. 4 MB)</label>
+                    <div id="aiDropzone" class="ai-dropzone" onclick="document.getElementById('inpAIRefFile').click()" ondragover="handleAIDragOver(event)" ondragleave="handleAIDragLeave(event)" ondrop="handleAIDrop(event)">
+                        <input type="file" id="inpAIRefFile" accept=".pdf,.txt,.csv,.md,image/png,image/jpeg,image/webp" style="display:none;" onchange="handleAIRefFileUpload(event)">
+                        <div class="ai-dropzone-content" id="aiDropzonePlaceholder">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <span>Klik untuk memilih berkas atau seret berkas ke sini (contoh: regulasi PDF, SK lama, draf CSV, atau foto notulen)</span>
+                        </div>
+                        <div class="ai-file-chip" id="aiRefFileChip" style="display:none;" onclick="event.stopPropagation()">
+                            <i class="fa-solid fa-file-lines"></i>
+                            <span id="aiRefFileInfo"></span>
+                            <button type="button" class="btn btn-xs btn-danger" id="btnClearAIRef" onclick="clearAIRefFile()" title="Hapus berkas referensi">
+                                <i class="fa-solid fa-xmark"></i> Hapus
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 1: BUAT SK / PEDOMAN / PANDUAN BARU -->
+                <div id="aiTabCreate" class="ai-tab-pane">
+                    <div class="form-group">
+                        <label>Jenis Dokumen yang Akan Dibuat</label>
+                        <select id="aiCreateDocType">
+                            <option value="sk">SK Kepala Puskesmas (Lex Specialis + Konsiderans 3 Unsur + Lampiran)</option>
+                            <option value="pedoman-pelayanan">Pedoman Penyelenggaraan Pelayanan / Klaster ILP (9 BAB Baku)</option>
+                            <option value="pedoman-organisasi">Pedoman Pengorganisasian Unit / Klaster (11 BAB Baku)</option>
+                            <option value="panduan">Panduan Akreditasi Puskesmas (4 BAB Baku)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Judul / Topik Dokumen</label>
+                        <input type="text" id="aiCreateTitle" placeholder="Contoh: Penetapan Tim PPI UPTD Puskesmas Jambesari Tahun 2026 / Panduan Komunikasi Efektif SBAR">
+                    </div>
+                    <div class="form-group" style="margin-bottom:10px;">
+                        <label>Instruksi Khusus / Ruang Lingkup Tambahan (Opsional)</label>
+                        <textarea id="aiCreatePrompt" rows="3" placeholder="Contoh: Sesuaikan dengan Permenkes 19/2024 (ILP 5 Klaster) dan Standar Akreditasi Puskesmas, sertakan tabel indikator mutu dan formulir evaluasi pada lampiran..."></textarea>
+                    </div>
+                    <button type="button" class="btn btn-ai" id="btnAIGenerateFull" onclick="aiGenerateFullDocument()">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Generate Dokumen Lengkap ke Editor
+                    </button>
+                </div>
+
+                <!-- TAB 2: FEEDBACK & REVISI TERHADAP DOKUMEN YANG BARU DIBUAT -->
+                <div id="aiTabFeedback" class="ai-tab-pane" style="display:none;">
+                    <div class="ai-active-doc-summary" id="aiCurrentDocSummary"></div>
+
+                    <div class="form-group" style="margin-bottom:10px;">
+                        <label>Fokus Review / Instruksi Feedback atau Revisi (Opsional)</label>
+                        <textarea id="aiFeedbackPrompt" rows="3" placeholder="Kosongkan untuk audit menyeluruh, atau tulis instruksi spesifik seperti: 'Cek kesesuaian dasar hukum terbaru', 'Tambahkan tabel jadwal shift pada BAB II', atau 'Perketat redaksi diktum'..."></textarea>
+                    </div>
+
+                    <div class="form-row" style="margin-bottom:10px;">
+                        <button type="button" class="btn btn-ai" id="btnAIFeedback" onclick="aiReviewCurrentDocument()">
+                            <i class="fa-solid fa-clipboard-check"></i> Analisis &amp; Beri Feedback
+                        </button>
+                        <button type="button" class="btn btn-primary" id="btnAIRevise" onclick="aiReviseCurrentDocument()">
+                            <i class="fa-solid fa-arrows-rotate"></i> Revisi Langsung ke Editor
+                        </button>
+                    </div>
+
+                    <!-- HASIL FEEDBACK TERSTRUKTUR -->
+                    <div id="aiFeedbackResultBox" class="ai-feedback-result" style="display:none;"></div>
+                </div>
+
+                <!-- KOTAK STATUS AI -->
+                <div id="aiStatusBox" class="ai-status-box" style="display:none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js?v=2.5"></script>
 </body>
 </html>
