@@ -1,13 +1,14 @@
 // ==========================================================================
-// Dokumen Akreditasi Puskesmas Builder Pro v2.3 by Anwar Hidayat
+// Dokumen Akreditasi Puskesmas Builder Pro v2.4 by Anwar Hidayat
 // 3-in-1 Generator:
 // 1. SK Kepala Puskesmas (Lex Specialis, Spasi 1/1.5, Catchword Hal. Berikutnya, Multi-Lampiran)
 // 2. Pedoman Akreditasi (Cover, Pengesahan Sejajar, Daftar Isi Multi-Hal, Footer, Tabel Sub-BAB, Multi-Lampiran)
 // 3. Panduan Akreditasi (Cover, Pengesahan Sejajar, Daftar Isi Multi-Hal, Footer, Tabel Sub-BAB, Multi-Lampiran)
-// Update v2.3:
-// - Catchword SK mengambil kata PERTAMA halaman berikutnya (+ 1 kata di belakangnya bila diawali numbering/angka-huruf, mis. "4. Peraturan...")
-// - Orientasi Portrait / Landscape per bagian (SK: Per Lampiran; Pedoman & Panduan: Per BAB, Per Sub-BAB, & Per Lampiran)
-// - Format CSV v2.3 menyertakan orientasi per bagian & 100% kompatibel mundur dengan CSV v2.1/v2.2
+// Update v2.4:
+// - Integrasi AI Assistant (Gemini API via Cloudflare Workers Secret + Token Akses + Rate Limit)
+// - Tombol AI per bagian (SK: Menimbang/Mengingat/Diktum/Lampiran; Buku: Kata Pengantar/BAB/Sub-BAB/Lampiran)
+// - Perbaikan scroll halaman Landscape (sisi kiri tidak terpotong) + Zoom Preview (Fit Lebar, 75%, 85%, 100%)
+// - Format CSV tetap 100% kompatibel dengan template v2.1, v2.2, dan v2.3
 // ==========================================================================
 
 var PAPER_SIZES = {
@@ -33,12 +34,21 @@ var ROMAN_NUMERALS = [
     'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'
 ];
 
-var currentDocMode = 'sk'; // 'sk' | 'pedoman' | 'panduan'
-var currentPaperSize = 'a4'; // 'a4' | 'f4'
+var currentDocMode = 'sk';      // 'sk' | 'pedoman' | 'panduan'
+var currentPaperSize = 'a4';    // 'a4' | 'f4'
+var currentPreviewZoom = 'fit'; // 'fit' | '0.75' | '0.85' | '1'
 var currentFontFamily = 'bookman';
 var currentFontSize = 12;
 var customLogoDataUrl = '';
 var totalRenderedPages = 1;
+var resizeZoomTimer = null;
+
+// State AI Assistant (API Key TIDAK pernah disimpan di sini; hanya URL Worker & Token Akses Tim)
+var AI_STORAGE_URL_KEY = 'dap_ai_worker_url_v24';
+var AI_STORAGE_TOKEN_KEY = 'dap_ai_access_token_v24';
+var AI_MAX_REF_BYTES = 4 * 1024 * 1024; // 4 MB
+var aiBusy = false;
+var aiRefFileState = null; // { name, size, mimeType, data }
 
 function getTodayISO() {
     var d = new Date();
@@ -107,7 +117,7 @@ var skState = {
     nomorLengkap: '',
     isManualNomor: false,
     tanggal: getTodayISO(),
-    lineSpacing: '1', // Default Spasi 1 (opsi '1' atau '1.5')
+    lineSpacing: '1',
     showKop: true,
     showRahmat: true,
     nomorColon: false,
@@ -304,7 +314,7 @@ function getActiveBook() {
 }
 
 // ==========================================================================
-// INISIALISASI HALAMAN
+// INISIALISASI HALAMAN & EVENT RESIZE / PRINT
 // ==========================================================================
 
 window.addEventListener('DOMContentLoaded', function () {
@@ -312,6 +322,7 @@ window.addEventListener('DOMContentLoaded', function () {
     pedomanState.nomorLengkap = assembleNomor(pedomanState.kodeDepan, pedomanState.noUrut, pedomanState.kodeUnit, pedomanState.tahun);
     panduanState.nomorLengkap = assembleNomor(panduanState.kodeDepan, panduanState.noUrut, panduanState.kodeUnit, panduanState.tahun);
 
+    loadAIConfig();
     applyPaperSizeStyles(currentPaperSize);
     applyFontStyles();
     applySKSpacingStyles(skState.lineSpacing);
@@ -325,8 +336,21 @@ window.addEventListener('DOMContentLoaded', function () {
     }
 });
 
+window.addEventListener('resize', function () {
+    if (resizeZoomTimer) clearTimeout(resizeZoomTimer);
+    resizeZoomTimer = setTimeout(function () {
+        applyPreviewZoomLayout();
+    }, 80);
+});
+
+window.addEventListener('afterprint', function () {
+    requestAnimationFrame(function () {
+        applyPreviewZoomLayout();
+    });
+});
+
 // ==========================================================================
-// SWITCHER MODE DOKUMEN, UKURAN KERTAS (A4/F4), FONT, SPASI SK, & LOGO
+// SWITCHER MODE DOKUMEN, UKURAN KERTAS, ZOOM PREVIEW, FONT, SPASI SK, & LOGO
 // ==========================================================================
 
 function setDocMode(mode) {
@@ -350,6 +374,7 @@ function setDocMode(mode) {
     var spWrap = document.getElementById('navSpacingWrap');
     if (spWrap) spWrap.style.display = (mode === 'sk') ? 'flex' : 'none';
 
+    updateAIButtonLabels();
     syncUIForCurrentMode();
     updatePreview();
 }
@@ -377,6 +402,67 @@ function applyPaperSizeStyles(sizeKey) {
             '@page { size: ' + cfg.w + ' ' + cfg.h + '; margin: 0; }\n' +
             '@page portrait-page { size: ' + cfg.w + ' ' + cfg.h + '; margin: 0; }\n' +
             '@page landscape-page { size: ' + cfg.h + ' ' + cfg.w + '; margin: 0; }';
+    }
+}
+
+function setPreviewZoom(zoomVal) {
+    var allowed = ['fit', '0.75', '0.85', '1'];
+    if (allowed.indexOf(String(zoomVal)) === -1) return;
+    currentPreviewZoom = String(zoomVal);
+
+    var zBtns = document.querySelectorAll('.zoom-btn');
+    for (var i = 0; i < zBtns.length; i++) {
+        zBtns[i].classList.toggle('active', zBtns[i].getAttribute('data-zoom') === currentPreviewZoom);
+    }
+    applyPreviewZoomLayout();
+}
+
+function applyPreviewZoomLayout() {
+    var container = document.getElementById('previewAreaContainer');
+    if (!container) return;
+
+    // Bungkus setiap .doc-page yang belum dibungkus dengan .page-zoom-slot
+    var directPages = [];
+    for (var c = 0; c < container.children.length; c++) {
+        if (container.children[c].classList && container.children[c].classList.contains('doc-page')) {
+            directPages.push(container.children[c]);
+        }
+    }
+    for (var d = 0; d < directPages.length; d++) {
+        var pg = directPages[d];
+        var slot = document.createElement('div');
+        slot.className = 'page-zoom-slot';
+        container.insertBefore(slot, pg);
+        slot.appendChild(pg);
+    }
+
+    var comp = window.getComputedStyle(container);
+    var padL = parseFloat(comp.paddingLeft) || 0;
+    var padR = parseFloat(comp.paddingRight) || 0;
+    var availW = Math.max(240, container.clientWidth - padL - padR - 4);
+
+    var slots = container.querySelectorAll('.page-zoom-slot');
+    for (var s = 0; s < slots.length; s++) {
+        var sl = slots[s];
+        var page = sl.querySelector('.doc-page');
+        if (!page) continue;
+
+        // offsetWidth & offsetHeight selalu membaca dimensi asli halaman sebelum CSS transform
+        var natW = page.offsetWidth;
+        var natH = page.offsetHeight;
+        if (!natW || !natH) continue;
+
+        var scale = 1;
+        if (currentPreviewZoom === 'fit') {
+            scale = Math.min(1, availW / natW);
+            scale = Math.max(0.3, scale);
+        } else {
+            scale = parseFloat(currentPreviewZoom) || 1;
+        }
+
+        sl.style.width = Math.round(natW * scale) + 'px';
+        sl.style.height = Math.round(natH * scale) + 'px';
+        page.style.transform = (Math.abs(scale - 1) < 0.002) ? 'none' : ('scale(' + scale.toFixed(4) + ')');
     }
 }
 
@@ -493,6 +579,8 @@ function syncUIForCurrentMode() {
     var panelBook = document.getElementById('panelBook');
     var spWrap = document.getElementById('navSpacingWrap');
 
+    updateAIButtonLabels();
+
     if (currentDocMode === 'sk') {
         panelSK.style.display = 'block';
         panelBook.style.display = 'none';
@@ -504,6 +592,14 @@ function syncUIForCurrentMode() {
         if (spWrap) spWrap.style.display = 'none';
         loadBookFormFromState();
     }
+}
+
+function updateAIButtonLabels() {
+    var lbl = document.getElementById('btnAIGenerateFullLabel');
+    if (!lbl) return;
+    if (currentDocMode === 'sk') lbl.textContent = 'Generate Draf SK Lengkap (AI)';
+    else if (currentDocMode === 'pedoman') lbl.textContent = 'Generate Draf Pedoman Lengkap (AI)';
+    else lbl.textContent = 'Generate Draf Panduan Lengkap (AI)';
 }
 
 function assembleNomor(depan, urut, unit, tahun) {
@@ -904,7 +1000,7 @@ function renderSKLampiransBuilder() {
     if (!el) return;
     var lamps = skState.lampirans || [];
     if (lamps.length === 0) {
-        el.innerHTML = '<div class="help-text" style="font-style:italic; margin-bottom:6px;">Belum ada lampiran. Klik "+ Tambah Lampiran" untuk menambahkan.</div>';
+        el.innerHTML = '<div class="help-text" style="font-style:italic; margin-bottom:6px;">Belum ada lampiran. Klik "+ Tambah" atau tombol "AI" untuk menambahkan.</div>';
         return;
     }
 
@@ -946,7 +1042,7 @@ function renderSKLampiransBuilder() {
 }
 
 // ==========================================================================
-// BUILDER DINAMIS BAB, SUB-BAB, & LAMPIRAN BUKU (ORIENTASI PER BAGIAN)
+// BUILDER DINAMIS BAB, SUB-BAB, & LAMPIRAN BUKU (ORIENTASI + TOMBOL AI PER BAGIAN)
 // ==========================================================================
 
 function renderBookChaptersBuilder() {
@@ -963,6 +1059,7 @@ function renderBookChaptersBuilder() {
         html += '<div class="builder-item-header">';
         html += '<span>BAB ' + getRoman(i) + '</span>';
         html += '<div class="builder-actions">';
+        html += '<button type="button" class="btn btn-xs btn-ai-mini" title="Isi &amp; lengkapi BAB ' + getRoman(i) + ' dengan AI" onclick="aiAssistBookChapter(' + i + ')"><i class="fa-solid fa-wand-magic-sparkles"></i> AI</button>';
         html += '<select class="orient-select' + (chOrient === 'landscape' ? ' is-land' : '') + '" title="Orientasi Halaman BAB" onchange="setBookChapterOrientation(' + i + ',this.value)">' +
             '<option value="portrait"' + (chOrient === 'portrait' ? ' selected' : '') + '>Portrait</option>' +
             '<option value="landscape"' + (chOrient === 'landscape' ? ' selected' : '') + '>Landscape</option>' +
@@ -990,6 +1087,7 @@ function renderBookChaptersBuilder() {
             html += '<div class="builder-item-header" style="margin-bottom:5px;">';
             html += '<span style="color:#1d4ed8;">Sub-BAB ' + subLetter + '.</span>';
             html += '<div class="builder-actions">';
+            html += '<button type="button" class="btn btn-xs btn-ai-mini" title="Susun isi &amp; tabel Sub-BAB ' + subLetter + ' dengan AI" onclick="aiAssistBookSub(' + i + ',' + s + ')"><i class="fa-solid fa-wand-magic-sparkles"></i> AI</button>';
             html += '<select class="orient-select' + (effOrient === 'landscape' ? ' is-land' : '') + '" title="Orientasi Halaman Sub-BAB" onchange="setBookSubOrientation(' + i + ',' + s + ',this.value)">' +
                 '<option value="inherit"' + (subOrient === 'inherit' ? ' selected' : '') + '>Ikuti BAB (' + (chOrient === 'landscape' ? 'L' : 'P') + ')</option>' +
                 '<option value="portrait"' + (subOrient === 'portrait' ? ' selected' : '') + '>Portrait</option>' +
@@ -1089,7 +1187,7 @@ function renderBookLampiransBuilder() {
     if (!el) return;
     var lamps = getActiveBook().lampirans || [];
     if (lamps.length === 0) {
-        el.innerHTML = '<div class="help-text" style="font-style:italic; margin-bottom:6px;">Belum ada lampiran. Klik "+ Tambah Lampiran" jika diperlukan.</div>';
+        el.innerHTML = '<div class="help-text" style="font-style:italic; margin-bottom:6px;">Belum ada lampiran. Klik "+ Tambah" atau tombol "AI" jika diperlukan.</div>';
         return;
     }
 
@@ -1128,6 +1226,646 @@ function renderBookLampiransBuilder() {
         html += '</div>';
     }
     el.innerHTML = html;
+}
+
+// ==========================================================================
+// AI ASSISTANT (GEMINI API VIA CLOUDFLARE WORKERS — AMAN & RATE-LIMITED)
+// ==========================================================================
+
+function loadAIConfig() {
+    var savedUrl = '';
+    var savedToken = '';
+    try {
+        savedUrl = localStorage.getItem(AI_STORAGE_URL_KEY) || '';
+        savedToken = localStorage.getItem(AI_STORAGE_TOKEN_KEY) || '';
+    } catch (ex) {}
+
+    var urlEl = document.getElementById('aiWorkerUrl');
+    var tokEl = document.getElementById('aiAccessToken');
+    if (urlEl) urlEl.value = savedUrl;
+    if (tokEl) tokEl.value = savedToken;
+
+    // Jika URL Worker & Token sudah tersimpan, sembunyikan panel pengaturan agar sidebar ringkas
+    if (savedUrl && savedToken) {
+        toggleAIConfigBox(false);
+    }
+}
+
+function saveAIConfig() {
+    var urlEl = document.getElementById('aiWorkerUrl');
+    var tokEl = document.getElementById('aiAccessToken');
+    try {
+        if (urlEl) localStorage.setItem(AI_STORAGE_URL_KEY, urlEl.value.trim());
+        if (tokEl) localStorage.setItem(AI_STORAGE_TOKEN_KEY, tokEl.value.trim());
+    } catch (ex) {}
+}
+
+function toggleAIConfigBox(forceState) {
+    var box = document.getElementById('aiConfigBox');
+    if (!box) return;
+    if (typeof forceState === 'boolean') {
+        box.style.display = forceState ? 'block' : 'none';
+    } else {
+        box.style.display = (box.style.display === 'none') ? 'block' : 'none';
+    }
+}
+
+function toggleAITokenVisibility() {
+    var tokEl = document.getElementById('aiAccessToken');
+    var icon = document.getElementById('iconToggleToken');
+    if (!tokEl) return;
+    var isHidden = tokEl.type === 'password';
+    tokEl.type = isHidden ? 'text' : 'password';
+    if (icon) {
+        icon.className = isHidden ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+    }
+}
+
+function setAIStatus(type, msg) {
+    var box = document.getElementById('aiStatusBox');
+    if (!box) return;
+    if (!msg) {
+        box.style.display = 'none';
+        box.textContent = '';
+        return;
+    }
+    var iconHtml = '';
+    if (type === 'loading') iconHtml = '<i class="fa-solid fa-spinner fa-spin"></i> ';
+    else if (type === 'success') iconHtml = '<i class="fa-solid fa-circle-check"></i> ';
+    else if (type === 'error') iconHtml = '<i class="fa-solid fa-triangle-exclamation"></i> ';
+    else iconHtml = '<i class="fa-solid fa-circle-info"></i> ';
+
+    box.className = 'ai-status-box is-' + (type || 'info');
+    box.innerHTML = iconHtml + escapeHtml(msg);
+    box.style.display = 'block';
+}
+
+function updateAIQuotaBadge(rl) {
+    var badge = document.getElementById('aiQuotaBadge');
+    if (!badge || !rl) return;
+    if (typeof rl.remainingDay === 'number' && typeof rl.limitDay === 'number') {
+        badge.textContent = 'Kuota: ' + rl.remainingDay + '/' + rl.limitDay;
+        badge.title = 'Sisa menit ini: ' + rl.remainingMin + '/' + rl.limitMin +
+            ' | Sisa hari ini (perangkat): ' + rl.remainingDay + '/' + rl.limitDay +
+            ' | Sisa global harian: ' + rl.remainingGlobalDay + '/' + rl.limitGlobalDay;
+    }
+}
+
+function setAIBusyState(isBusy) {
+    aiBusy = !!isBusy;
+    var btns = document.querySelectorAll('.btn-ai, .btn-ai-mini');
+    for (var i = 0; i < btns.length; i++) {
+        btns[i].disabled = aiBusy;
+    }
+}
+
+function inferRefMimeType(file) {
+    if (file.type) {
+        if (file.type === 'application/vnd.ms-excel' && /\.csv$/i.test(file.name)) return 'text/csv';
+        return file.type;
+    }
+    var name = (file.name || '').toLowerCase();
+    if (name.endsWith('.pdf')) return 'application/pdf';
+    if (name.endsWith('.csv')) return 'text/csv';
+    if (name.endsWith('.md')) return 'text/markdown';
+    if (name.endsWith('.txt')) return 'text/plain';
+    if (name.endsWith('.png')) return 'image/png';
+    if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
+    if (name.endsWith('.webp')) return 'image/webp';
+    return 'text/plain';
+}
+
+function handleAIRefFileUpload(event) {
+    var file = event.target.files && event.target.files[0];
+    if (!file) return;
+
+    if (file.size > AI_MAX_REF_BYTES) {
+        alert('Ukuran berkas melebihi batas maksimal 4 MB. Silakan kompres atau pilih berkas yang lebih kecil.');
+        event.target.value = '';
+        return;
+    }
+
+    var mime = inferRefMimeType(file);
+    var reader = new FileReader();
+    reader.onload = function (e) {
+        var result = String(e.target.result || '');
+        var commaIdx = result.indexOf(',');
+        var b64 = commaIdx >= 0 ? result.slice(commaIdx + 1) : '';
+        aiRefFileState = {
+            name: file.name,
+            size: file.size,
+            mimeType: mime,
+            data: b64
+        };
+        var infoEl = document.getElementById('aiRefFileInfo');
+        var clearBtn = document.getElementById('btnClearAIRef');
+        var kb = (file.size / 1024).toFixed(1);
+        if (infoEl) infoEl.textContent = 'Terlampir: ' + file.name + ' (' + kb + ' KB)';
+        if (clearBtn) clearBtn.style.display = 'inline-flex';
+    };
+    reader.readAsDataURL(file);
+}
+
+function clearAIRefFile() {
+    aiRefFileState = null;
+    var inp = document.getElementById('inpAIRefFile');
+    var infoEl = document.getElementById('aiRefFileInfo');
+    var clearBtn = document.getElementById('btnClearAIRef');
+    if (inp) inp.value = '';
+    if (infoEl) infoEl.textContent = 'Belum ada berkas referensi terlampir.';
+    if (clearBtn) clearBtn.style.display = 'none';
+}
+
+function getAIConnectionConfig() {
+    var urlEl = document.getElementById('aiWorkerUrl');
+    var tokEl = document.getElementById('aiAccessToken');
+    var workerUrl = (urlEl ? urlEl.value : '').trim().replace(/\/+$/, '');
+    var accessToken = (tokEl ? tokEl.value : '').trim();
+
+    if (!workerUrl || !/^https?:\/\//i.test(workerUrl)) {
+        toggleAIConfigBox(true);
+        setAIStatus('error', 'URL Cloudflare Worker belum diisi atau tidak valid. Klik ikon gerigi dan isi URL Worker Anda.');
+        return null;
+    }
+    return { workerUrl: workerUrl, accessToken: accessToken };
+}
+
+async function testAIConnection() {
+    var cfg = getAIConnectionConfig();
+    if (!cfg) return;
+    if (aiBusy) return;
+
+    setAIBusyState(true);
+    setAIStatus('loading', 'Menguji koneksi ke Cloudflare Worker...');
+
+    try {
+        var resp = await fetch(cfg.workerUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-App-Token': cfg.accessToken
+            },
+            body: JSON.stringify({ action: 'ping' })
+        });
+        var data = await resp.json().catch(function () { return {}; });
+        if (data.rateLimit) updateAIQuotaBadge(data.rateLimit);
+
+        if (!resp.ok || !data.ok) {
+            throw new Error(data.error || ('Status HTTP ' + resp.status));
+        }
+        var kvNote = data.kvActive ? 'KV Rate-Limit Aktif' : 'Rate-Limit Memori';
+        setAIStatus('success', 'Terhubung! Model: ' + (data.model || 'Gemini') + ' (' + kvNote + ').');
+    } catch (err) {
+        setAIStatus('error', 'Koneksi gagal: ' + (err.message || err));
+    } finally {
+        setAIBusyState(false);
+    }
+}
+
+async function callGeminiWorker(systemInstruction, prompt, expectJson) {
+    var cfg = getAIConnectionConfig();
+    if (!cfg) return null;
+
+    var payload = {
+        prompt: prompt,
+        systemInstruction: systemInstruction,
+        expectJson: expectJson !== false,
+        temperature: 0.3
+    };
+    if (aiRefFileState && aiRefFileState.data) {
+        payload.fileData = {
+            mimeType: aiRefFileState.mimeType,
+            data: aiRefFileState.data
+        };
+    }
+
+    var resp = await fetch(cfg.workerUrl, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-App-Token': cfg.accessToken
+        },
+        body: JSON.stringify(payload)
+    });
+
+    var data = await resp.json().catch(function () { return {}; });
+    if (data.rateLimit) updateAIQuotaBadge(data.rateLimit);
+
+    if (!resp.ok || !data.ok) {
+        throw new Error(data.error || ('Gagal menghubungi AI (HTTP ' + resp.status + ').'));
+    }
+    return data;
+}
+
+function parseAIJson(rawText) {
+    var s = String(rawText || '').trim();
+    s = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+    try {
+        return JSON.parse(s);
+    } catch (e1) {
+        var firstObj = s.indexOf('{');
+        var lastObj = s.lastIndexOf('}');
+        if (firstObj !== -1 && lastObj > firstObj) {
+            try { return JSON.parse(s.slice(firstObj, lastObj + 1)); } catch (e2) {}
+        }
+        var firstArr = s.indexOf('[');
+        var lastArr = s.lastIndexOf(']');
+        if (firstArr !== -1 && lastArr > firstArr) {
+            try { return JSON.parse(s.slice(firstArr, lastArr + 1)); } catch (e3) {}
+        }
+        throw new Error('Keluaran AI tidak berformat JSON yang valid. Silakan coba klik ulang.');
+    }
+}
+
+function sanitizeTablesFromAI(rawTables) {
+    if (!Array.isArray(rawTables)) return [];
+    var out = [];
+    for (var i = 0; i < rawTables.length; i++) {
+        var t = rawTables[i];
+        if (!t || !Array.isArray(t.cols) || t.cols.length === 0) continue;
+        var cols = t.cols.map(function (c) { return String(c || '').trim(); });
+        var rows = [];
+        if (Array.isArray(t.rows)) {
+            for (var r = 0; r < t.rows.length; r++) {
+                if (!Array.isArray(t.rows[r])) continue;
+                var rowFixed = [];
+                for (var c = 0; c < cols.length; c++) {
+                    rowFixed.push(t.rows[r][c] !== undefined && t.rows[r][c] !== null ? String(t.rows[r][c]) : '');
+                }
+                rows.push(rowFixed);
+            }
+        }
+        out.push({
+            judul: String(t.judul || '').trim(),
+            cols: cols,
+            rows: rows
+        });
+    }
+    return out;
+}
+
+function getAIExtraContextText() {
+    var el = document.getElementById('aiPromptContext');
+    return (el ? el.value : '').trim();
+}
+
+function buildPuskesmasSystemPrompt() {
+    var id = getIdentityData();
+    return 'Anda adalah konsultan ahli penyusunan dokumen akreditasi Puskesmas dan Integrasi Layanan Primer (ILP) Indonesia untuk ' +
+        id.puskesmas + ', ' + id.dinas + ', ' + id.pemda + '. ' +
+        'Gunakan Bahasa Indonesia dinas/akademik yang formal, akurat, operasional, tidak hiperbolis, dan mengacu pada regulasi aktif terbaru ' +
+        '(UU No. 17/2023 tentang Kesehatan, PP No. 28/2024, Permenkes No. 19/2024 tentang Penyelenggaraan Puskesmas / 5 Klaster ILP, ' +
+        'Permenkes No. 34/2022 tentang Akreditasi Puskesmas, Permenkes No. 30/2022 tentang INM, Permenkes No. 24/2022 tentang RME, ' +
+        'Permenkes No. 11/2017 tentang Keselamatan Pasien, Permenkes No. 27/2017 tentang PPI, Kepmenkes No. HK.01.07/MENKES/165/2023, dan Kepmenkes No. HK.01.07/MENKES/2015/2023). ' +
+        'KEMBALIKAN HANYA JSON VALID sesuai skema yang diminta tanpa teks pembuka atau penutup.';
+}
+
+async function aiGenerateFullDocument() {
+    if (aiBusy) return;
+    var extra = getAIExtraContextText();
+    var id = getIdentityData();
+
+    if (currentDocMode === 'sk') {
+        var judulSK = (skState.judul || '').trim();
+        if (!judulSK && !extra) {
+            alert('Isi Judul SK atau Konteks AI terlebih dahulu.');
+            return;
+        }
+        if (!confirm('Generate draf lengkap SK Kepala Puskesmas dengan AI? Konsiderans, dasar hukum, diktum, dan lampiran saat ini akan diganti dengan hasil AI.')) return;
+
+        var promptSK =
+            'Buatkan draf LENGKAP Keputusan Kepala ' + id.puskesmas + ' dengan judul/tentang: "' + judulSK + '".\n' +
+            (extra ? 'Instruksi tambahan pengguna: ' + extra + '\n' : '') +
+            'Aturan wajib tata naskah SK (UU 12/2011 & Permendagri 1/2023):\n' +
+            '1. "menimbang": minimal 3 butir (a. unsur filosofis, b. unsur sosiologis, c. unsur yuridis), masing-masing diawali kata "bahwa " (huruf kecil) dan diakhiri tanda ";".\n' +
+            '2. "mengingat": 6-10 regulasi aktif terbaru berurutan dari hierarki tertinggi (UU, PP, Permenkes, Kepmenkes), diakhiri tanda ";".\n' +
+            '3. "memperhatikan": 1-2 dasar faktual (opsional, array string diakhiri ";").\n' +
+            '4. "diktum": 4-7 diktum lengkap (KESATU s.d. penutup berlaku & kekeliruan).\n' +
+            '5. "lampirans": 1-2 lampiran operasional yang relevan lengkap dengan tabel terstruktur. Gunakan orientation "landscape" jika tabel memiliki >= 5 kolom lebar, atau "portrait" jika <= 4 kolom.\n' +
+            'Skema JSON wajib:\n' +
+            '{"judul":"...","menimbang":["bahwa ...;"],"mengingat":["...;"],"memperhatikan":["...;"],"diktum":["..."],"lampirans":[{"judul":"...","intro":"...","orientation":"portrait|landscape","tables":[{"judul":"...","cols":["No","..."],"rows":[["1","..."]]}],"outro":"..."}]}';
+
+        setAIBusyState(true);
+        setAIStatus('loading', 'AI sedang menyusun draf SK Kepala Puskesmas lengkap...');
+        try {
+            var resSK = await callGeminiWorker(buildPuskesmasSystemPrompt(), promptSK, true);
+            var parsedSK = parseAIJson(resSK.text);
+
+            if (parsedSK.judul) skState.judul = String(parsedSK.judul).trim().toUpperCase();
+            if (Array.isArray(parsedSK.menimbang) && parsedSK.menimbang.length) {
+                skState.menimbang = parsedSK.menimbang.map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+            }
+            if (Array.isArray(parsedSK.mengingat) && parsedSK.mengingat.length) {
+                skState.mengingat = parsedSK.mengingat.map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+            }
+            if (Array.isArray(parsedSK.memperhatikan)) {
+                skState.memperhatikan = parsedSK.memperhatikan.map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+            }
+            if (Array.isArray(parsedSK.diktum) && parsedSK.diktum.length) {
+                skState.diktum = parsedSK.diktum.map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+            }
+            if (Array.isArray(parsedSK.lampirans)) {
+                skState.lampirans = parsedSK.lampirans.map(function (lp) {
+                    return {
+                        judul: String(lp.judul || '').trim(),
+                        intro: String(lp.intro || '').trim(),
+                        orientation: normalizeOrientation(lp.orientation, false),
+                        tables: sanitizeTablesFromAI(lp.tables),
+                        outro: String(lp.outro || '').trim()
+                    };
+                });
+            }
+
+            loadSKFormFromState();
+            updatePreview();
+            setAIStatus('success', 'Draf SK lengkap berhasil disusun oleh AI (' + (resSK.model || 'Gemini') + ').');
+        } catch (err) {
+            setAIStatus('error', err.message || String(err));
+        } finally {
+            setAIBusyState(false);
+        }
+        return;
+    }
+
+    // MODE PEDOMAN ATAU PANDUAN
+    var bk = getActiveBook();
+    var kindLabel = bk.docKind;
+    var judulBook = (bk.judul || '').trim();
+    if (!judulBook && !extra) {
+        alert('Isi Judul ' + kindLabel + ' atau Konteks AI terlebih dahulu.');
+        return;
+    }
+    if (!confirm('Generate draf lengkap ' + kindLabel + ' dengan AI? Seluruh BAB, Sub-BAB, dan Lampiran saat ini akan diganti dengan hasil AI.')) return;
+
+    var existingBabOutline = (bk.chapters || []).map(function (c, idx) {
+        return 'BAB ' + getRoman(idx) + ' ' + c.judul;
+    }).join('; ');
+
+    var promptBook =
+        'Buatkan draf LENGKAP dokumen ' + kindLabel + ' Akreditasi Puskesmas dengan judul: "' + judulBook + '" (Subjudul: "' + (bk.subjudul || '') + '") untuk ' + id.puskesmas + '.\n' +
+        'Ikuti kerangka BAB baku yang sedang aktif: ' + (existingBabOutline || (currentDocMode === 'panduan' ? 'BAB I DEFINISI; BAB II RUANG LINGKUP; BAB III TATA LAKSANA; BAB IV DOKUMENTASI' : 'BAB I PENDAHULUAN s.d. PENUTUP')) + '.\n' +
+        (extra ? 'Instruksi tambahan pengguna: ' + extra + '\n' : '') +
+        'Aturan penyusunan:\n' +
+        '1. Setiap BAB harus berisi uraian operasional komprehensif (boleh memakai daftar bernomor "1. ", "a. ") dan Sub-BAB yang sesuai.\n' +
+        '2. Sertakan tabel terstruktur pada Sub-BAB yang membutuhkan matriks/jadwal/standar, dan setel orientation "landscape" jika tabel memiliki >= 5 kolom lebar (selain itu "portrait" untuk BAB dan "inherit" untuk Sub-BAB).\n' +
+        '3. Sertakan 1-2 Lampiran relevan (formulir/ceklis/rekaman historis perubahan).\n' +
+        'Skema JSON wajib:\n' +
+        '{"judul":"...","subjudul":"...","kataPengantar":"...","chapters":[{"judul":"...","intro":"...","orientation":"portrait|landscape","subs":[{"judul":"...","isi":"...","orientation":"inherit|portrait|landscape","tables":[{"judul":"...","cols":["No","..."],"rows":[["1","..."]]}]}]}],"lampirans":[{"judul":"...","intro":"...","orientation":"portrait|landscape","tables":[{"judul":"...","cols":["No","..."],"rows":[["1","..."]]}],"outro":"..."}]}';
+
+    setAIBusyState(true);
+    setAIStatus('loading', 'AI sedang menyusun draf ' + kindLabel + ' lengkap beserta tabel & lampiran...');
+    try {
+        var resBk = await callGeminiWorker(buildPuskesmasSystemPrompt(), promptBook, true);
+        var parsedBk = parseAIJson(resBk.text);
+
+        if (parsedBk.judul) bk.judul = String(parsedBk.judul).trim().toUpperCase();
+        if (parsedBk.subjudul !== undefined) bk.subjudul = String(parsedBk.subjudul || '').trim();
+        if (parsedBk.kataPengantar) bk.kataPengantar = String(parsedBk.kataPengantar).trim();
+
+        if (Array.isArray(parsedBk.chapters) && parsedBk.chapters.length) {
+            bk.chapters = parsedBk.chapters.map(function (ch) {
+                var subs = Array.isArray(ch.subs) ? ch.subs.map(function (sb) {
+                    return {
+                        judul: String(sb.judul || '').trim(),
+                        isi: String(sb.isi || '').trim(),
+                        orientation: normalizeOrientation(sb.orientation, true),
+                        tables: sanitizeTablesFromAI(sb.tables)
+                    };
+                }) : [];
+                return {
+                    judul: String(ch.judul || '').trim().toUpperCase(),
+                    intro: String(ch.intro || '').trim(),
+                    orientation: normalizeOrientation(ch.orientation, false),
+                    subs: subs
+                };
+            });
+        }
+
+        if (Array.isArray(parsedBk.lampirans)) {
+            bk.lampirans = parsedBk.lampirans.map(function (lp) {
+                return {
+                    judul: String(lp.judul || '').trim().toUpperCase(),
+                    intro: String(lp.intro || '').trim(),
+                    orientation: normalizeOrientation(lp.orientation, false),
+                    tables: sanitizeTablesFromAI(lp.tables),
+                    outro: String(lp.outro || '').trim()
+                };
+            });
+        }
+
+        loadBookFormFromState();
+        updatePreview();
+        setAIStatus('success', 'Draf ' + kindLabel + ' lengkap berhasil disusun oleh AI (' + (resBk.model || 'Gemini') + ').');
+    } catch (err) {
+        setAIStatus('error', err.message || String(err));
+    } finally {
+        setAIBusyState(false);
+    }
+}
+
+async function aiAssistSKSection(section) {
+    if (aiBusy) return;
+    var extra = getAIExtraContextText();
+    var id = getIdentityData();
+    var judul = (skState.judul || '').trim();
+    var prompt = '';
+
+    if (section === 'menimbang') {
+        prompt = 'Susun bagian Konsiderans "Menimbang" untuk SK Kepala ' + id.puskesmas + ' tentang "' + judul + '". ' +
+            'Minimal 3 butir (a. unsur filosofis, b. unsur sosiologis, c. unsur yuridis), tiap butir diawali "bahwa " (huruf kecil) dan diakhiri ";". ' +
+            (extra ? 'Konteks tambahan: ' + extra + ' ' : '') +
+            'Kembalikan JSON: {"items":["bahwa ...;","bahwa ...;","bahwa ...;"]}';
+    } else if (section === 'mengingat') {
+        prompt = 'Susun daftar Dasar Hukum "Mengingat" untuk SK Kepala ' + id.puskesmas + ' tentang "' + judul + '". ' +
+            'Susun 6-10 regulasi aktif terbaru berurutan dari hierarki tertinggi (UU, PP, Permenkes, Kepmenkes), diakhiri ";". ' +
+            (extra ? 'Konteks tambahan: ' + extra + ' ' : '') +
+            'Kembalikan JSON: {"items":["Undang-Undang Nomor ...;"]}';
+    } else if (section === 'diktum') {
+        prompt = 'Susun daftar Diktum (KESATU, KEDUA, dst. hingga ketentuan berlaku & perbaikan kekeliruan) untuk SK Kepala ' + id.puskesmas + ' tentang "' + judul + '". ' +
+            'Tulis isi diktum tanpa mengulang label KESATU/KEDUA karena label ditambahkan otomatis. ' +
+            (extra ? 'Konteks tambahan: ' + extra + ' ' : '') +
+            'Kembalikan JSON: {"items":["Menetapkan ..."]}';
+    } else if (section === 'lampiran') {
+        prompt = 'Buatkan 1 Lampiran operasional lengkap dengan tabel untuk SK Kepala ' + id.puskesmas + ' tentang "' + judul + '". ' +
+            'Gunakan orientation "landscape" jika tabel memiliki >= 5 kolom, atau "portrait" jika <= 4 kolom. ' +
+            (extra ? 'Konteks tambahan: ' + extra + ' ' : '') +
+            'Kembalikan JSON: {"judul":"...","intro":"...","orientation":"portrait|landscape","tables":[{"judul":"...","cols":["No","..."],"rows":[["1","..."]]}],"outro":"..."}';
+    } else {
+        return;
+    }
+
+    setAIBusyState(true);
+    setAIStatus('loading', 'AI sedang menyusun bagian SK (' + section + ')...');
+    try {
+        var res = await callGeminiWorker(buildPuskesmasSystemPrompt(), prompt, true);
+        var parsed = parseAIJson(res.text);
+
+        if (section === 'lampiran') {
+            skState.lampirans.push({
+                judul: String(parsed.judul || 'LAMPIRAN BARU').trim().toUpperCase(),
+                intro: String(parsed.intro || '').trim(),
+                orientation: normalizeOrientation(parsed.orientation, false),
+                tables: sanitizeTablesFromAI(parsed.tables),
+                outro: String(parsed.outro || '').trim()
+            });
+            renderSKLampiransBuilder();
+        } else if (Array.isArray(parsed.items) && parsed.items.length) {
+            skState[section] = parsed.items.map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+            renderSKAllLists();
+        }
+
+        updatePreview();
+        setAIStatus('success', 'Bagian SK (' + section + ') berhasil diperbarui oleh AI.');
+    } catch (err) {
+        setAIStatus('error', err.message || String(err));
+    } finally {
+        setAIBusyState(false);
+    }
+}
+
+async function aiAssistBookKataPengantar() {
+    if (aiBusy) return;
+    var bk = getActiveBook();
+    var id = getIdentityData();
+    var extra = getAIExtraContextText();
+
+    var prompt = 'Buatkan teks KATA PENGANTAR yang formal dan elegan (3 paragraf dipisahkan baris kosong) untuk dokumen ' +
+        bk.docKind + ' berjudul "' + bk.judul + '" di ' + id.puskesmas + ' Tahun ' + bk.tahunCover + '. ' +
+        (extra ? 'Konteks tambahan: ' + extra + ' ' : '') +
+        'Kembalikan JSON: {"kataPengantar":"..."}';
+
+    setAIBusyState(true);
+    setAIStatus('loading', 'AI sedang menyusun Kata Pengantar...');
+    try {
+        var res = await callGeminiWorker(buildPuskesmasSystemPrompt(), prompt, true);
+        var parsed = parseAIJson(res.text);
+        if (parsed.kataPengantar) {
+            bk.kataPengantar = String(parsed.kataPengantar).trim();
+            document.getElementById('bookKataPengantar').value = bk.kataPengantar;
+            updatePreview();
+            setAIStatus('success', 'Kata Pengantar berhasil disusun oleh AI.');
+        }
+    } catch (err) {
+        setAIStatus('error', err.message || String(err));
+    } finally {
+        setAIBusyState(false);
+    }
+}
+
+async function aiAssistBookChapter(chIdx) {
+    if (aiBusy) return;
+    var bk = getActiveBook();
+    var ch = bk.chapters[chIdx];
+    if (!ch) return;
+    var id = getIdentityData();
+    var extra = getAIExtraContextText();
+    var existingSubs = (ch.subs || []).map(function (s) { return s.judul; }).join(', ');
+
+    var prompt = 'Lengkapi isi BAB ' + getRoman(chIdx) + ' "' + ch.judul + '" pada dokumen ' + bk.docKind + ' berjudul "' + bk.judul + '" di ' + id.puskesmas + '.\n' +
+        (existingSubs ? 'Sub-BAB yang sudah ada (pertahankan dan lengkapi): ' + existingSubs + '\n' : 'Buat 2-4 Sub-BAB yang relevan apabila diperlukan.\n') +
+        (extra ? 'Konteks tambahan: ' + extra + '\n' : '') +
+        'Sertakan tabel terstruktur jika relevan; pilih orientation "landscape" jika memuat tabel >= 5 kolom lebar.\n' +
+        'Kembalikan JSON: {"intro":"...","orientation":"portrait|landscape","subs":[{"judul":"...","isi":"...","orientation":"inherit|portrait|landscape","tables":[{"judul":"...","cols":["No","..."],"rows":[["1","..."]]}]}]}';
+
+    setAIBusyState(true);
+    setAIStatus('loading', 'AI sedang menyusun BAB ' + getRoman(chIdx) + ' (' + ch.judul + ')...');
+    try {
+        var res = await callGeminiWorker(buildPuskesmasSystemPrompt(), prompt, true);
+        var parsed = parseAIJson(res.text);
+
+        if (parsed.intro !== undefined) ch.intro = String(parsed.intro || '').trim();
+        if (parsed.orientation) ch.orientation = normalizeOrientation(parsed.orientation, false);
+        if (Array.isArray(parsed.subs)) {
+            ch.subs = parsed.subs.map(function (sb) {
+                return {
+                    judul: String(sb.judul || '').trim(),
+                    isi: String(sb.isi || '').trim(),
+                    orientation: normalizeOrientation(sb.orientation, true),
+                    tables: sanitizeTablesFromAI(sb.tables)
+                };
+            });
+        }
+
+        renderBookChaptersBuilder();
+        updatePreview();
+        setAIStatus('success', 'BAB ' + getRoman(chIdx) + ' berhasil dilengkapi oleh AI.');
+    } catch (err) {
+        setAIStatus('error', err.message || String(err));
+    } finally {
+        setAIBusyState(false);
+    }
+}
+
+async function aiAssistBookSub(chIdx, subIdx) {
+    if (aiBusy) return;
+    var bk = getActiveBook();
+    var ch = bk.chapters[chIdx];
+    if (!ch || !ch.subs || !ch.subs[subIdx]) return;
+    var sub = ch.subs[subIdx];
+    var id = getIdentityData();
+    var extra = getAIExtraContextText();
+
+    var prompt = 'Lengkapi isi Sub-BAB "' + sub.judul + '" pada BAB ' + getRoman(chIdx) + ' ("' + ch.judul + '") dalam dokumen ' +
+        bk.docKind + ' berjudul "' + bk.judul + '" di ' + id.puskesmas + '.\n' +
+        (extra ? 'Konteks tambahan: ' + extra + '\n' : '') +
+        'Tulis uraian teknis yang operasional (gunakan daftar bernomor "1. " bila sesuai) serta sertakan 1 tabel terstruktur bila relevan.\n' +
+        'Kembalikan JSON: {"isi":"...","orientation":"inherit|portrait|landscape","tables":[{"judul":"...","cols":["No","..."],"rows":[["1","..."]]}]}';
+
+    setAIBusyState(true);
+    setAIStatus('loading', 'AI sedang menyusun Sub-BAB "' + sub.judul + '"...');
+    try {
+        var res = await callGeminiWorker(buildPuskesmasSystemPrompt(), prompt, true);
+        var parsed = parseAIJson(res.text);
+
+        if (parsed.isi !== undefined) sub.isi = String(parsed.isi || '').trim();
+        if (parsed.orientation) sub.orientation = normalizeOrientation(parsed.orientation, true);
+        if (Array.isArray(parsed.tables)) sub.tables = sanitizeTablesFromAI(parsed.tables);
+
+        renderBookChaptersBuilder();
+        updatePreview();
+        setAIStatus('success', 'Sub-BAB "' + sub.judul + '" berhasil dilengkapi oleh AI.');
+    } catch (err) {
+        setAIStatus('error', err.message || String(err));
+    } finally {
+        setAIBusyState(false);
+    }
+}
+
+async function aiAssistBookLampiran() {
+    if (aiBusy) return;
+    var bk = getActiveBook();
+    var id = getIdentityData();
+    var extra = getAIExtraContextText();
+
+    var prompt = 'Buatkan 1 Lampiran operasional (formulir/ceklis/indikator/matriks siap pakai) untuk dokumen ' +
+        bk.docKind + ' berjudul "' + bk.judul + '" di ' + id.puskesmas + '.\n' +
+        (extra ? 'Konteks tambahan: ' + extra + '\n' : '') +
+        'Gunakan orientation "landscape" jika tabel memiliki >= 5 kolom lebar.\n' +
+        'Kembalikan JSON: {"judul":"...","intro":"...","orientation":"portrait|landscape","tables":[{"judul":"...","cols":["No","..."],"rows":[["1","..."]]}],"outro":"..."}';
+
+    setAIBusyState(true);
+    setAIStatus('loading', 'AI sedang menyusun Lampiran dokumen...');
+    try {
+        var res = await callGeminiWorker(buildPuskesmasSystemPrompt(), prompt, true);
+        var parsed = parseAIJson(res.text);
+
+        if (!bk.lampirans) bk.lampirans = [];
+        bk.lampirans.push({
+            judul: String(parsed.judul || 'LAMPIRAN BARU').trim().toUpperCase(),
+            intro: String(parsed.intro || '').trim(),
+            orientation: normalizeOrientation(parsed.orientation, false),
+            tables: sanitizeTablesFromAI(parsed.tables),
+            outro: String(parsed.outro || '').trim()
+        });
+
+        renderBookLampiransBuilder();
+        updatePreview();
+        setAIStatus('success', 'Lampiran baru berhasil disusun oleh AI.');
+    } catch (err) {
+        setAIStatus('error', err.message || String(err));
+    } finally {
+        setAIBusyState(false);
+    }
 }
 
 // ==========================================================================
@@ -1191,7 +1929,6 @@ function parseRichTextToBlocks(rawText, useIndent, orientation) {
         var line = lines[i].trim();
         if (!line) { i++; continue; }
 
-        // Dukungan tabel pipa opsional | col1 | col2 |
         if (line.charAt(0) === '|' && line.charAt(line.length - 1) === '|') {
             var tableLines = [];
             while (i < lines.length) {
@@ -1221,7 +1958,6 @@ function parseRichTextToBlocks(rawText, useIndent, orientation) {
             continue;
         }
 
-        // Daftar bernomor / huruf / bullet
         var listMatch = line.match(/^(\d+\.|[a-zA-Z]\.|-|•)\s+(.*)$/);
         if (listMatch) {
             var marker = listMatch[1] === '-' ? '•' : listMatch[1];
@@ -1364,7 +2100,6 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
         var blkOrient = (blk.orientation === 'landscape' || blk.orientation === 'portrait') ? blk.orientation : currentOrient;
         var orientChanged = (blkOrient !== currentOrient);
 
-        // Pindah section / halaman baru HANYA jika pageBreakBefore = true ATAU terjadi perubahan orientasi halaman
         if (blk.pageBreakBefore || orientChanged) {
             if (blk.pageBreakBefore) sectionCounter++;
             if (currentBody.children.length > 0) {
@@ -1377,7 +2112,6 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
             }
         }
 
-        // PENANGANAN TABEL: ALIR KONTINU, PECAH PER BARIS OTOMATIS DENGAN ULANG THEAD
         if (blk.isTable) {
             var cols = blk.cols || [];
             var rows = blk.rows || [];
@@ -1433,7 +2167,6 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
             continue;
         }
 
-        // BLOK STANDAR: Kumpulkan grup keepWithNext (hanya dalam orientasi yang sama, non-tabel)
         var groupEnd = i;
         while (
             blocks[groupEnd].keepWithNext &&
@@ -1492,7 +2225,6 @@ function paginateFlowBlocks(container, blocks, pageFactory) {
 
 function isNumberingToken(tok) {
     if (!tok) return false;
-    // Mendeteksi angka urutan (1., 4., 12), angka+huruf (4a., 4a, 1b)), bentuk kurung ((1), (a)), atau huruf urutan tunggal (a., b., a))
     return /^\(?\d{1,3}[a-zA-Z]?\)?[.)]?$/.test(tok) || /^\(?[a-zA-Z]\)?[.)]$/.test(tok);
 }
 
@@ -1510,7 +2242,6 @@ function extractFirstWordForCatchword(nextPageBodyEl) {
     for (var i = 0; i < rawTokens.length; i++) {
         var t = rawTokens[i].trim();
         if (!t) continue;
-        // Lewati token tanda baca murni (mis. ":" atau "-" atau "•")
         if (!/[A-Za-z0-9\u00C0-\u024F]/.test(t)) continue;
         tokens.push(t);
     }
@@ -1535,7 +2266,6 @@ function buildSKBlocks(idData) {
     var judulUpper = (skState.judul || '').trim().toUpperCase();
     var puskUpper = idData.puskesmas.toUpperCase();
 
-    // 1. Kop Surat Resmi (Selalu Portrait)
     if (skState.showKop) {
         var addrHtml = '';
         if (idData.alamat1) addrHtml += '<div class="sk-kop-addr">' + escapeHtml(idData.alamat1) + '</div>';
@@ -1559,7 +2289,6 @@ function buildSKBlocks(idData) {
         });
     }
 
-    // 2. Judul SK (+0.5 spasi antara Nomor-Judul & Judul-Dengan Rahmat Tuhan)
     var nomorPrefix = skState.nomorColon ? 'NOMOR : ' : 'NOMOR ';
     var rahmatHtml = skState.showRahmat
         ? '<div class="sk-title-gap-extra"></div><div class="sk-title-line">DENGAN RAHMAT TUHAN YANG MAHA ESA</div>'
@@ -1580,7 +2309,6 @@ function buildSKBlocks(idData) {
         keepWithNext: false
     });
 
-    // 3. Menimbang
     for (var m = 0; m < skState.menimbang.length; m++) {
         var mText = (skState.menimbang[m] || '').trim();
         if (!mText) continue;
@@ -1596,7 +2324,6 @@ function buildSKBlocks(idData) {
         });
     }
 
-    // 4. Mengingat
     for (var g = 0; g < skState.mengingat.length; g++) {
         var gText = (skState.mengingat[g] || '').trim();
         if (!gText) continue;
@@ -1612,7 +2339,6 @@ function buildSKBlocks(idData) {
         });
     }
 
-    // 5. Memperhatikan (Opsional)
     var validMemp = skState.memperhatikan.filter(function (x) { return (x || '').trim() !== ''; });
     for (var mp = 0; mp < validMemp.length; mp++) {
         blocks.push({
@@ -1627,7 +2353,6 @@ function buildSKBlocks(idData) {
         });
     }
 
-    // 6. MEMUTUSKAN + Menetapkan
     blocks.push({
         orientation: 'portrait',
         html: '<div class="sk-memutuskan">MEMUTUSKAN:</div>',
@@ -1644,7 +2369,6 @@ function buildSKBlocks(idData) {
         keepWithNext: false
     });
 
-    // 7. Diktum KESATU, KEDUA, dst.
     for (var d = 0; d < skState.diktum.length; d++) {
         var dText = (skState.diktum[d] || '').trim();
         if (!dText) continue;
@@ -1659,7 +2383,6 @@ function buildSKBlocks(idData) {
         });
     }
 
-    // 8. Penandatangan Naskah Utama SK (Rata Kiri Menjorok ke Kanan, Lex Specialis Tanpa Gelar & NIP)
     blocks.push({
         orientation: 'portrait',
         html: '<div class="sk-sig-wrap">' +
@@ -1676,7 +2399,6 @@ function buildSKBlocks(idData) {
         keepWithNext: false
     });
 
-    // 9. Tembusan (Hanya muncul bila diisi)
     var validTemb = skState.tembusan.filter(function (x) { return (x || '').trim() !== ''; });
     if (validTemb.length > 0) {
         var tItems = validTemb.map(function (t) { return '<li>' + escapeHtml(t.trim()) + '</li>'; }).join('');
@@ -1690,7 +2412,6 @@ function buildSKBlocks(idData) {
         });
     }
 
-    // 10. Multi-Lampiran SK (Orientasi diatur PER LAMPIRAN; Pindah section antar Lampiran)
     var lamps = skState.lampirans || [];
     for (var li = 0; li < lamps.length; li++) {
         var lp = lamps[li];
@@ -1729,7 +2450,6 @@ function buildSKBlocks(idData) {
         var outroBlocks = parseRichTextToBlocks(lp.outro, false, lpOrient);
         for (var ob = 0; ob < outroBlocks.length; ob++) blocks.push(outroBlocks[ob]);
 
-        // Tanda Tangan Lampiran SK (Rata Kiri Menjorok ke Kanan, Lex Specialis Tanpa Gelar & NIP)
         blocks.push({
             orientation: lpOrient,
             html: '<div class="sk-sig-wrap" style="margin-top:14px;">' +
@@ -1756,7 +2476,6 @@ function renderSKPreview(container, idData) {
         });
     });
 
-    // Catchword (kata pertama halaman berikutnya + ...; jika diawali numbering/angka-huruf maka digabung 1 kata di belakangnya)
     var pages = result.pages;
     for (var p = 0; p < pages.length; p++) {
         var catchEl = pages[p].querySelector('.sk-catchword');
@@ -1891,7 +2610,6 @@ function renderKataPengantarPages(container, book, idData, startRomanNum) {
     return res.pages.length;
 }
 
-// PAGINASI DAFTAR ISI MULTI-HALAMAN (ANTI-TERPOTONG 100%)
 function insertPaginatedTOCPages(container, insertBeforeNode, tocEntries, startRomanNum) {
     var createdCount = 0;
     var currentPage = null;
@@ -1948,7 +2666,6 @@ function buildBookBodyBlocks(book) {
     var blocks = [];
     var chapters = book.chapters || [];
 
-    // 1. Seluruh BAB & Sub-BAB (Orientasi per BAB & per Sub-BAB; Pindah section antar BAB atau bila orientasi berubah)
     for (var i = 0; i < chapters.length; i++) {
         var ch = chapters[i];
         var chOrient = normalizeOrientation(ch.orientation, false);
@@ -1986,7 +2703,6 @@ function buildBookBodyBlocks(book) {
         }
     }
 
-    // 2. Multi-Lampiran Pedoman / Panduan (Orientasi per Lampiran, Judul Rata Kiri, Pindah Section Setiap Lampiran)
     var lamps = book.lampirans || [];
     for (var li = 0; li < lamps.length; li++) {
         var lp = lamps[li];
@@ -2021,11 +2737,9 @@ function renderBookPreview(container, book, idData) {
     var nomor = (book.nomorLengkap || '').trim() || assembleNomor(book.kodeDepan, book.noUrut, book.kodeUnit, book.tahun);
     var pageCount = 0;
 
-    // 1. Cover (Portrait)
     container.appendChild(buildCoverPage(book, idData));
     pageCount++;
 
-    // 2. Halaman Depan (Romawi Kecil: i, ii, iii, ...)
     var frontEntries = [];
     var romanCounter = 1;
 
@@ -2049,7 +2763,6 @@ function renderBookPreview(container, book, idData) {
         frontEntries.push({ rowClass: 'toc-row-bab', titleHtml: 'DAFTAR ISI', pageText: toSmallRoman(tocStartRoman) });
     }
 
-    // 3. Isi BAB, Sub-BAB, & Lampiran (Penomoran Halaman Angka 1, 2, 3...)
     var judulUpper = escapeHtml((book.judul || '').trim().toUpperCase());
     var nomorSafe = escapeHtml(nomor);
     var bodyBlocks = buildBookBodyBlocks(book);
@@ -2071,7 +2784,6 @@ function renderBookPreview(container, book, idData) {
 
     pageCount += bodyResult.pages.length;
 
-    // 4. Sisipkan Daftar Isi Terpaginasi Multi-Halaman Tepat Sebelum Halaman Isi Pertama
     if (book.showDaftarIsi) {
         var allTocEntries = frontEntries.slice();
         var chapters = book.chapters || [];
@@ -2116,7 +2828,7 @@ function renderBookPreview(container, book, idData) {
 }
 
 // ==========================================================================
-// RENDER UTAMA PREVIEW
+// RENDER UTAMA PREVIEW + TERAPKAN SKALA ZOOM (FIT / 75% / 85% / 100%)
 // ==========================================================================
 
 function updatePreview() {
@@ -2131,6 +2843,10 @@ function updatePreview() {
     }
 
     var landCount = container.querySelectorAll('.doc-page.is-landscape').length;
+
+    // Bungkus halaman dalam .page-zoom-slot & terapkan skala preview agar scroll sisi kiri penuh
+    applyPreviewZoomLayout();
+
     var badgeEl = document.getElementById('pageSummaryBadge');
     if (badgeEl) {
         var modeTitle = currentDocMode === 'sk' ? 'SK' : (currentDocMode === 'pedoman' ? 'Pedoman' : 'Panduan');
@@ -2143,7 +2859,7 @@ function updatePreview() {
 }
 
 // ==========================================================================
-// SIMPAN & UPLOAD CSV TERSTRUKTUR v2.3 (TERMASUK ORIENTASI PER BAGIAN)
+// SIMPAN & UPLOAD CSV TERSTRUKTUR v2.4 (KOMPATIBEL PENUH v2.1 / v2.2 / v2.3)
 // ==========================================================================
 
 function csvEscape(val) {
@@ -2188,7 +2904,7 @@ function saveToCSV() {
     lines.push(csvRow(['TIPE', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8']));
 
     var metaPairs = [
-        ['app', 'DokumenAkreditasiBuilderPro_v2.3'],
+        ['app', 'DokumenAkreditasiBuilderPro_v2.4'],
         ['docMode', currentDocMode],
         ['paperSize', currentPaperSize],
         ['paperMode', currentPaperSize + '-portrait'],
@@ -2492,7 +3208,6 @@ function uploadFromCSV(event) {
 
             if (meta.docMode === 'sk' || meta.docMode === 'pedoman' || meta.docMode === 'panduan') currentDocMode = meta.docMode;
 
-            // Dukung paperSize (v2.2/v2.3) maupun paperMode (v2.1/v1.0)
             var loadedSize = '';
             if (meta.paperSize && PAPER_SIZES[meta.paperSize]) {
                 loadedSize = meta.paperSize;
