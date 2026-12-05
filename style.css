@@ -48,6 +48,10 @@ body {
     min-height: 100vh;
 }
 
+body.modal-open {
+    overflow: hidden;
+}
+
 /* NAVBAR & SWITCHER */
 .navbar {
     background: #fff;
@@ -236,7 +240,7 @@ body {
 .sidebar {
     display: flex;
     flex-direction: column;
-    gap: 1.1rem;
+    gap: 1.05rem;
     max-height: calc(100vh - 90px);
     position: sticky;
     top: 76px;
@@ -249,91 +253,367 @@ body {
 .sidebar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
 .sidebar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
 
-.card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-    overflow: hidden;
+/* SATU TOMBOL PELUNCUR AI ASSISTANT DI AWAL SIDEBAR */
+.ai-launch-card {
     flex-shrink: 0;
 }
 
-.card-header {
-    background: #f1f5f9;
-    padding: 0.7rem 1.1rem;
-    border-bottom: 1px solid var(--border);
+.btn-ai-launch {
+    width: 100%;
+    border: none;
+    border-radius: 11px;
+    padding: 0.82rem 1rem;
+    background: linear-gradient(135deg, #6d28d9 0%, #4f46e5 52%, #2563eb 100%);
+    color: #ffffff;
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-weight: 600;
-    font-size: 0.88rem;
-    color: var(--primary);
+    gap: 12px;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(79, 70, 229, 0.28);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
 }
 
-.card-body { padding: 1.05rem; }
-.form-group { margin-bottom: 0.8rem; }
-.form-group label { display: block; font-size: 0.78rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--text); }
-.help-text { display: block; margin-top: 4px; font-size: 0.7rem; color: var(--muted); line-height: 1.38; }
-
-/* KARTU & TOMBOL AI ASSISTANT (GEMINI VIA CLOUDFLARE WORKERS) */
-.ai-card {
-    border-color: #c4b5fd;
-    box-shadow: 0 2px 8px rgba(124, 58, 237, 0.08);
+.btn-ai-launch:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.36);
+    filter: brightness(1.04);
 }
 
-.ai-card-header {
-    background: linear-gradient(90deg, #f5f3ff 0%, #ede9fe 100%);
-    border-bottom-color: #ddd6fe;
-    color: #4c1d95;
+.btn-ai-launch:active {
+    transform: translateY(0);
+}
+
+.ai-launch-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.18);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    flex-shrink: 0;
+}
+
+.ai-launch-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+}
+
+.ai-launch-text strong {
+    font-size: 0.92rem;
+    font-weight: 700;
+    letter-spacing: 0.1px;
+}
+
+.ai-launch-text small {
+    font-size: 0.71rem;
+    color: rgba(255, 255, 255, 0.88);
+    line-height: 1.25;
+}
+
+.ai-launch-arrow {
+    font-size: 0.85rem;
+    opacity: 0.9;
+    flex-shrink: 0;
+}
+
+/* ============================================================ */
+/* MODAL POP-UP AI ASSISTANT (INTERAKTIF & RESPONSIF)           */
+/* ============================================================ */
+.ai-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.62);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    z-index: 1000;
+    animation: aiFadeIn 0.16s ease-out;
+}
+
+@keyframes aiFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.ai-modal-dialog {
+    background: #ffffff;
+    width: 100%;
+    max-width: 720px;
+    max-height: 90vh;
+    border-radius: 14px;
+    box-shadow: 0 24px 54px rgba(15, 23, 42, 0.34);
+    border: 1px solid #ddd6fe;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: aiSlideUp 0.18s ease-out;
+}
+
+@keyframes aiSlideUp {
+    from { transform: translateY(14px) scale(0.985); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.ai-modal-header {
+    background: linear-gradient(120deg, #f5f3ff 0%, #ede9fe 60%, #eff6ff 100%);
+    border-bottom: 1px solid #ddd6fe;
+    padding: 0.9rem 1.2rem;
+    display: flex;
     justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
 }
 
-.ai-header-left {
+.ai-modal-title-wrap {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
 }
 
-.ai-header-left i {
-    color: var(--ai-brand);
+.ai-modal-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #7c3aed 0%, #2563eb 100%);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
 }
 
-.ai-header-right {
+.ai-modal-title-wrap h3 {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #3b0764;
+    line-height: 1.2;
+}
+
+.ai-modal-sub {
+    display: block;
+    font-size: 0.72rem;
+    color: #5b21b6;
+    margin-top: 2px;
+}
+
+.ai-modal-header-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
 }
 
 .ai-quota-pill {
     background: #ffffff;
     border: 1px solid #c4b5fd;
     color: #5b21b6;
-    font-size: 0.69rem;
+    font-size: 0.7rem;
     font-weight: 700;
-    padding: 2px 8px;
+    padding: 3px 9px;
     border-radius: 999px;
     white-space: nowrap;
 }
 
-.ai-config-box {
-    background: #faf5ff;
-    border: 1px dashed #c4b5fd;
+.ai-modal-close {
+    width: 30px;
+    height: 30px;
     border-radius: 8px;
-    padding: 9px 10px;
-    margin-bottom: 10px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: var(--primary);
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
 }
 
-.inline-token-wrap,
-.ai-file-row {
+.ai-modal-close:hover {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+.ai-modal-config {
+    background: #faf5ff;
+    border-bottom: 1px dashed #c4b5fd;
+    padding: 0.85rem 1.2rem;
+}
+
+.ai-config-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.ai-config-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+
+.inline-token-wrap {
     display: flex;
     align-items: center;
     gap: 5px;
 }
 
-.inline-token-wrap input,
-.ai-file-row input {
+.inline-token-wrap input {
     flex: 1;
     min-width: 0;
+}
+
+.ai-modal-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: #f8fafc;
+    border-bottom: 1px solid var(--border);
+    padding: 6px 1.2rem 0 1.2rem;
+    gap: 8px;
+}
+
+.ai-tab-btn {
+    border: 1px solid transparent;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    padding: 0.62rem 0.8rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border-radius: 8px 8px 0 0;
+    transition: all 0.15s ease;
+}
+
+.ai-tab-btn:hover {
+    color: var(--primary);
+    background: #f1f5f9;
+}
+
+.ai-tab-btn.active {
+    background: #ffffff;
+    color: var(--ai-brand);
+    border-color: var(--border);
+    border-bottom-color: var(--ai-brand);
+}
+
+.ai-modal-body {
+    padding: 1.1rem 1.2rem 1.25rem 1.2rem;
+    overflow-y: auto;
+    flex: 1 1 auto;
+}
+
+.ai-modal-body::-webkit-scrollbar { width: 6px; }
+.ai-modal-body::-webkit-scrollbar-track { background: #f1f5f9; }
+.ai-modal-body::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+.ai-upload-section {
+    margin-bottom: 0.95rem;
+}
+
+.ai-section-lbl {
+    display: block;
+    font-size: 0.77rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 5px;
+}
+
+.ai-dropzone {
+    border: 1.5px dashed #a78bfa;
+    background: #faf5ff;
+    border-radius: 9px;
+    padding: 0.75rem 0.95rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.ai-dropzone:hover,
+.ai-dropzone.is-dragover {
+    background: #f3e8ff;
+    border-color: #7c3aed;
+}
+
+.ai-dropzone-content {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #5b21b6;
+    font-size: 0.76rem;
+    line-height: 1.35;
+}
+
+.ai-dropzone-content i {
+    font-size: 1.25rem;
+    color: #7c3aed;
+    flex-shrink: 0;
+}
+
+.ai-file-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #ffffff;
+    border: 1px solid #c4b5fd;
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 0.76rem;
+    color: #3b0764;
+    font-weight: 600;
+}
+
+.ai-file-chip i.fa-file-lines {
+    color: #7c3aed;
+}
+
+.ai-file-chip span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ai-active-doc-summary {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3.5px solid var(--brand);
+    border-radius: 7px;
+    padding: 8px 11px;
+    font-size: 0.77rem;
+    line-height: 1.45;
+    color: var(--primary);
+    margin-bottom: 0.85rem;
+}
+
+.ai-active-doc-summary .doc-sum-title {
+    font-weight: 700;
+    color: var(--primary);
+}
+
+.ai-active-doc-summary .doc-sum-meta {
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 2px;
 }
 
 .btn-ai {
@@ -348,30 +628,95 @@ body {
 }
 
 .btn-ai:disabled,
-.btn-ai-mini:disabled {
+.btn-primary:disabled {
     opacity: 0.65;
     cursor: not-allowed;
 }
 
-.btn-ai-mini {
-    background: #f5f3ff;
-    color: #6d28d9;
-    border: 1px solid #c4b5fd !important;
-    width: auto;
-    white-space: nowrap;
+/* HASIL FEEDBACK TERSTRUKTUR DI DALAM MODAL */
+.ai-feedback-result {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    padding: 0.9rem 1rem;
+    margin-top: 0.5rem;
+    font-size: 0.78rem;
+    line-height: 1.48;
+    color: var(--text);
 }
 
-.btn-ai-mini:hover:not(:disabled) {
-    background: #7c3aed;
-    color: #ffffff;
-    border-color: #7c3aed !important;
+.ai-fb-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 8px;
+    margin-bottom: 9px;
+    border-bottom: 1px solid #e2e8f0;
+    flex-wrap: wrap;
+}
+
+.ai-fb-score-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.76rem;
+    background: #ede9fe;
+    color: #5b21b6;
+}
+
+.ai-fb-summary {
+    margin-bottom: 10px;
+    color: var(--primary);
+}
+
+.ai-fb-section {
+    margin-bottom: 9px;
+}
+
+.ai-fb-section:last-child {
+    margin-bottom: 0;
+}
+
+.ai-fb-section-title {
+    font-weight: 700;
+    font-size: 0.77rem;
+    color: var(--primary);
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ai-fb-section-title.is-good i { color: #059669; }
+.ai-fb-section-title.is-warn i { color: #d97706; }
+.ai-fb-section-title.is-fix i { color: #2563eb; }
+
+.ai-fb-list {
+    padding-left: 18px;
+    margin: 0;
+}
+
+.ai-fb-list li {
+    margin-bottom: 3px;
+}
+
+.ai-fb-apply-bar {
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px dashed #cbd5e1;
+    display: flex;
+    justify-content: flex-end;
 }
 
 .ai-status-box {
-    margin-top: 8px;
-    padding: 8px 10px;
+    margin-top: 10px;
+    padding: 8px 11px;
     border-radius: 7px;
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     line-height: 1.42;
     border: 1px solid transparent;
     word-wrap: break-word;
@@ -400,6 +745,33 @@ body {
     border-color: #cbd5e1;
     color: #334155;
 }
+
+/* KARTU & FORM SIDEBAR */
+.card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.card-header {
+    background: #f1f5f9;
+    padding: 0.7rem 1.1rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: var(--primary);
+}
+
+.card-body { padding: 1.05rem; }
+.form-group { margin-bottom: 0.8rem; }
+.form-group label { display: block; font-size: 0.78rem; font-weight: 600; margin-bottom: 0.25rem; color: var(--text); }
+.help-text { display: block; margin-top: 4px; font-size: 0.7rem; color: var(--muted); line-height: 1.38; }
 
 .lex-notice {
     display: flex;
@@ -569,7 +941,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 .btn-primary { background: var(--brand); color: #fff; width: 100%; }
-.btn-primary:hover { background: var(--brand-hover); }
+.btn-primary:hover:not(:disabled) { background: var(--brand-hover); }
 .btn-success { background: var(--success); color: #fff; width: 100%; margin-top: 0.75rem; font-size: 0.9rem; }
 .btn-success:hover { background: var(--success-hover); }
 .btn-sm { padding: 0.28rem 0.52rem; font-size: 0.72rem; }
@@ -687,7 +1059,7 @@ input:focus, select:focus, textarea:focus {
 .preview-area {
     display: flex;
     flex-direction: column;
-    align-items: flex-start; /* KUNCI: agar sisi kiri halaman lebar tidak keluar batas scroll */
+    align-items: flex-start;
     width: 100%;
     min-width: 0;
     overflow-x: auto;
@@ -713,7 +1085,6 @@ input:focus, select:focus, textarea:focus {
     border-radius: 6px;
 }
 
-/* Slot pembungkus halaman untuk Zoom presisi + rata tengah aman */
 .page-zoom-slot {
     position: relative;
     margin-left: auto;
@@ -761,7 +1132,6 @@ input:focus, select:focus, textarea:focus {
     padding: 18mm 20mm 18mm 24mm;
 }
 
-/* .page-body WAJIB mengikuti tinggi konten aktual agar paginasi akurat */
 .page-body {
     width: 100%;
     flex: 0 0 auto;
@@ -769,19 +1139,16 @@ input:focus, select:focus, textarea:focus {
     line-height: var(--doc-line-height);
 }
 
-/* Khusus halaman Cover, .page-body mengisi penuh agar bingkai cover penuh 1 halaman */
 .doc-page.cover-page .page-body {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
 }
 
-/* SK MENGGUNAKAN SPASI 1 (DEFAULT) ATAU 1,5 SESUAI PILIHAN */
 .doc-page.mode-sk .page-body {
     line-height: var(--sk-line-height);
 }
 
-/* AREA BAWAH HALAMAN (TERTAMBAT DI BAGIAN BAWAH KERTAS) */
 .page-bottom-meta {
     margin-top: auto;
     width: 100%;
@@ -789,7 +1156,6 @@ input:focus, select:focus, textarea:focus {
     padding-top: 2mm;
 }
 
-/* CATCHWORD PINDAH HALAMAN SK (KATA PERTAMA HALAMAN BERIKUTNYA + ... RATA KANAN) */
 .sk-catchword {
     width: 100%;
     text-align: right;
@@ -799,7 +1165,6 @@ input:focus, select:focus, textarea:focus {
     padding-bottom: 1mm;
 }
 
-/* FOOTER DOKUMEN */
 .page-running-footer {
     width: 100%;
     padding-top: 1.5mm;
@@ -919,7 +1284,6 @@ input:focus, select:focus, textarea:focus {
     height: 0.65em;
 }
 
-/* +0.5 SPASI ANTARA NOMOR-JUDUL DAN JUDUL-DENGAN RAHMAT TUHAN */
 .sk-title-gap-extra {
     height: 1.25em;
 }
@@ -967,7 +1331,6 @@ input:focus, select:focus, textarea:focus {
     font-size: var(--doc-font-size);
 }
 
-/* PENANDATANGAN RATA KIRI MENJOROK KE KANAN */
 .sk-sig-wrap {
     margin-top: 12px;
     width: 100%;
@@ -1005,7 +1368,6 @@ input:focus, select:focus, textarea:focus {
     height: 18mm;
 }
 
-/* LEX SPECIALIS: NAMA PEJABAT SK HURUF KAPITAL, TANPA GELAR, TANPA NIP, TANPA GARIS BAWAH, RATA KIRI */
 .sk-sig-nama-lex {
     text-align: left;
     font-weight: bold;
@@ -1027,7 +1389,6 @@ input:focus, select:focus, textarea:focus {
     margin-left: 18px;
 }
 
-/* LAMPIRAN SK */
 .sk-lamp-header-wrap {
     display: flex;
     justify-content: flex-end;
@@ -1159,7 +1520,6 @@ input:focus, select:focus, textarea:focus {
     letter-spacing: 0.6px;
 }
 
-/* HALAMAN DEPAN PEDOMAN / PANDUAN */
 .front-section-title {
     text-align: center;
     font-size: calc(var(--doc-font-size) + 1pt);
@@ -1181,7 +1541,6 @@ input:focus, select:focus, textarea:focus {
     line-height: 1.4;
 }
 
-/* GRID 5-BARIS PENGESAHAN: DIJAMIN 100% SEJAJAR HORIZONTAL */
 .pengesahan-sig-grid {
     width: 100%;
     border-collapse: collapse;
@@ -1206,7 +1565,6 @@ input:focus, select:focus, textarea:focus {
     text-decoration: underline;
 }
 
-/* DAFTAR ISI MULTI-HALAMAN ANTI-TERPOTONG */
 .toc-table {
     width: 100%;
     border-collapse: collapse;
@@ -1242,7 +1600,6 @@ input:focus, select:focus, textarea:focus {
     white-space: nowrap;
 }
 
-/* ISI BAB, SUB-BAB, & LAMPIRAN BUKU */
 .book-bab-header {
     text-align: center;
     font-weight: bold;
@@ -1257,7 +1614,6 @@ input:focus, select:focus, textarea:focus {
     margin-top: 0;
 }
 
-/* JUDUL LAMPIRAN PEDOMAN & PANDUAN: RATA KIRI */
 .book-lamp-header {
     text-align: left;
     font-weight: bold;
@@ -1314,7 +1670,6 @@ input:focus, select:focus, textarea:focus {
     overflow-wrap: break-word;
 }
 
-/* TABEL KONTEN & LAMPIRAN */
 .doc-table-caption {
     font-weight: bold;
     font-size: calc(var(--doc-font-size) - 0.5pt);
@@ -1359,7 +1714,8 @@ input:focus, select:focus, textarea:focus {
 
     .no-print,
     .navbar,
-    .sidebar {
+    .sidebar,
+    .ai-modal-overlay {
         display: none !important;
     }
 
@@ -1430,5 +1786,12 @@ input:focus, select:focus, textarea:focus {
     .sidebar {
         position: static;
         max-height: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .ai-config-grid,
+    .ai-modal-tabs {
+        grid-template-columns: 1fr;
     }
 }
