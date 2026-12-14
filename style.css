@@ -13,6 +13,9 @@
     --success-hover: #059669;
     --danger: #ef4444;
 
+    /* Lebar default sidebar (dapat digeser dinamis oleh user via resizer) */
+    --sidebar-w: 460px;
+
     /* Dimensi kertas dasar Portrait (diperbarui otomatis oleh JS untuk A4 / F4) */
     --page-w: 210mm;
     --page-h: 297mm;
@@ -52,6 +55,15 @@ body.modal-open {
     overflow: hidden;
 }
 
+body.is-resizing-sidebar {
+    user-select: none;
+    cursor: col-resize !important;
+}
+
+body.is-resizing-sidebar * {
+    cursor: col-resize !important;
+}
+
 /* NAVBAR & SWITCHER */
 .navbar {
     background: #fff;
@@ -74,9 +86,38 @@ body.modal-open {
     gap: 10px;
 }
 
-.brand i {
-    font-size: 1.6rem;
+.btn-sidebar-toggle-nav {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: var(--primary);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.92rem;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+}
+
+.btn-sidebar-toggle-nav:hover {
+    background: #eff6ff;
+    border-color: #93c5fd;
     color: var(--brand);
+}
+
+.btn-sidebar-toggle-nav.is-collapsed {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #ffffff;
+}
+
+.brand-icon {
+    font-size: 1.55rem;
+    color: var(--brand);
+    flex-shrink: 0;
 }
 
 .brand-title {
@@ -248,27 +289,38 @@ body.modal-open {
     transform: translateY(0);
 }
 
-/* LAYOUT UTAMA (MIN-WIDTH: 0 WAJIB AGAR SCROLL PREVIEW LANDSCAPE BERFUNGSI PENUH) */
+/* ============================================================ */
+/* LAYOUT UTAMA: SIDEBAR RESIZABLE + COLLAPSIBLE + PREVIEW      */
+/* ============================================================ */
 .main-container {
     display: grid;
-    grid-template-columns: 470px minmax(0, 1fr);
-    gap: 1.5rem;
-    padding: 1.5rem;
-    max-width: 1920px;
+    grid-template-columns: var(--sidebar-w) 14px minmax(0, 1fr);
+    gap: 0.35rem;
+    padding: 1.25rem;
+    max-width: 1960px;
     margin: 0 auto;
     width: 100%;
     align-items: start;
 }
 
+.main-container.sidebar-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.main-container.sidebar-collapsed .sidebar,
+.main-container.sidebar-collapsed .sidebar-resizer {
+    display: none;
+}
+
 .sidebar {
     display: flex;
     flex-direction: column;
-    gap: 1.05rem;
-    max-height: calc(100vh - 90px);
+    gap: 1rem;
+    max-height: calc(100vh - 92px);
     position: sticky;
     top: 76px;
     overflow-y: auto;
-    padding-right: 6px;
+    padding-right: 4px;
     min-width: 0;
 }
 
@@ -276,8 +328,88 @@ body.modal-open {
 .sidebar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
 .sidebar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
 
+.sidebar-top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 0.52rem 0.85rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--primary);
+    flex-shrink: 0;
+}
+
+.sidebar-top-bar i {
+    color: var(--brand);
+    margin-right: 4px;
+}
+
+/* HANDLE GESER LEBAR SIDEBAR */
+.sidebar-resizer {
+    position: sticky;
+    top: 76px;
+    height: calc(100vh - 92px);
+    cursor: col-resize;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    transition: background 0.15s ease;
+    touch-action: none;
+}
+
+.sidebar-resizer:hover,
+.sidebar-resizer.is-dragging {
+    background: rgba(37, 99, 235, 0.12);
+}
+
+.resizer-grip {
+    width: 4px;
+    height: 46px;
+    border-radius: 99px;
+    background: #cbd5e1;
+    transition: background 0.15s ease, height 0.15s ease;
+}
+
+.sidebar-resizer:hover .resizer-grip,
+.sidebar-resizer.is-dragging .resizer-grip {
+    background: var(--brand);
+    height: 68px;
+}
+
+/* TOMBOL MELAYANG BUKA SIDEBAR SAAT COLLAPSED */
+.btn-sidebar-expand-float {
+    position: fixed;
+    left: 14px;
+    top: 86px;
+    z-index: 95;
+    padding: 0.5rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid #bfdbfe;
+    background: #ffffff;
+    color: var(--brand);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+    transition: all 0.15s ease;
+}
+
+.btn-sidebar-expand-float:hover {
+    background: var(--brand);
+    color: #ffffff;
+    border-color: var(--brand);
+}
+
 /* ============================================================ */
-/* MODAL POP-UP AI ASSISTANT (BUAT BARU & REVISI)               */
+/* MODAL POP-UP AI ASSISTANT (GLOBAL & PER-BAB — DUAL ENGINE)   */
 /* ============================================================ */
 .ai-modal-overlay {
     position: fixed;
@@ -300,7 +432,7 @@ body.modal-open {
 .ai-modal-dialog {
     background: #ffffff;
     width: 100%;
-    max-width: 700px;
+    max-width: 720px;
     max-height: 90vh;
     border-radius: 14px;
     box-shadow: 0 24px 54px rgba(15, 23, 42, 0.34);
@@ -364,6 +496,20 @@ body.modal-open {
     display: flex;
     align-items: center;
     gap: 7px;
+    flex-wrap: wrap;
+}
+
+.ai-provider-select {
+    width: auto !important;
+    padding: 3px 8px !important;
+    font-size: 0.71rem !important;
+    font-weight: 600;
+    border: 1px solid #c4b5fd;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #4c1d95;
+    cursor: pointer;
+    height: 26px;
 }
 
 .ai-quota-pill {
@@ -550,9 +696,28 @@ body.modal-open {
 }
 
 .btn-ai:disabled,
-.btn-primary:disabled {
+.btn-primary:disabled,
+.btn-ai-bab:disabled {
     opacity: 0.65;
     cursor: not-allowed;
+}
+
+/* TOMBOL AI KHUSUS PER-BAB PADA PEDOMAN & PANDUAN */
+.btn-ai-bab {
+    background: linear-gradient(135deg, #7c3aed 0%, #2563eb 100%);
+    color: #ffffff;
+    border: none;
+    height: 24px;
+    padding: 0 8px !important;
+    border-radius: 5px;
+    font-size: 0.68rem !important;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 1px 4px rgba(124, 58, 237, 0.28);
+}
+
+.btn-ai-bab:hover:not(:disabled) {
+    filter: brightness(1.08);
 }
 
 .ai-status-box {
@@ -818,6 +983,7 @@ input:focus, select:focus, textarea:focus {
     align-items: center;
     gap: 4px;
     flex-shrink: 0;
+    flex-wrap: wrap;
 }
 
 /* PILIHAN ORIENTASI PER BAGIAN (BAB / SUB-BAB / LAMPIRAN) */
@@ -1065,7 +1231,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* ============================================================ */
-/* GAYA KHUSUS SK KEPALA PUSKESMAS (LEX SPECIALIS)              */
+/* GAYA KHUSUS SK KEPALA PUSKESMAS (LEX SPECIALIS & KOP 3 BARIS)*/
 /* ============================================================ */
 .sk-kop-wrap {
     display: flex;
@@ -1082,8 +1248,8 @@ input:focus, select:focus, textarea:focus {
 }
 
 .sk-kop-logo {
-    width: 21mm;
-    height: 24mm;
+    width: 22mm;
+    height: 25mm;
     object-fit: contain;
     flex-shrink: 0;
 }
@@ -1114,8 +1280,8 @@ input:focus, select:focus, textarea:focus {
 }
 
 .sk-kop-addr {
-    font-size: 8.8pt;
-    margin-top: 2px;
+    font-size: 8.5pt;
+    margin-top: 1.5px;
     line-height: 1.2;
 }
 
@@ -1552,7 +1718,7 @@ input:focus, select:focus, textarea:focus {
     font-weight: bold;
 }
 
-/* MEDIA PRINT PRESISI: RESET ZOOM, HILANGKAN PENANDA LUAR, & DUKUNG CAMPURAN PORTRAIT/LANDSCAPE */
+/* MEDIA PRINT PRESISI: RESET ZOOM, HILANGKAN UI & PENANDA LUAR, DUKUNG CAMPURAN PORTRAIT/LANDSCAPE */
 @media print {
     html, body {
         background: #ffffff !important;
@@ -1566,6 +1732,8 @@ input:focus, select:focus, textarea:focus {
     .no-print,
     .navbar,
     .sidebar,
+    .sidebar-resizer,
+    .btn-sidebar-expand-float,
     .ai-modal-overlay {
         display: none !important;
     }
@@ -1633,11 +1801,15 @@ input:focus, select:focus, textarea:focus {
 
 @media (max-width: 1100px) {
     .main-container {
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr !important;
     }
     .sidebar {
         position: static;
         max-height: none;
+    }
+    .sidebar-resizer,
+    .btn-sidebar-expand-float {
+        display: none !important;
     }
 }
 
