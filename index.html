@@ -3,11 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dokumen Akreditasi Puskesmas Builder Pro v2.7 by Anwar Hidayat</title>
-    <link rel="icon" type="image/x-icon" href="generator.ico">
+    <title>Dokumen Akreditasi Puskesmas Builder UPTD Puskesmas Jambesari</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=2.7">
+    <link rel="stylesheet" href="style.css?v=2.8">
     <style id="dynamicPagePrintStyle">
         @page { size: 210mm 297mm; margin: 0; }
         @page portrait-page { size: 210mm 297mm; margin: 0; }
@@ -18,10 +17,13 @@
 
     <header class="navbar no-print">
         <div class="brand">
-            <i class="fa-solid fa-file-signature"></i>
+            <button type="button" class="btn-sidebar-toggle-nav" id="btnToggleSidebarNav" onclick="toggleSidebarCollapse()" title="Sembunyikan / Tampilkan Sidebar Editor">
+                <i class="fa-solid fa-bars-staggered"></i>
+            </button>
+            <i class="fa-solid fa-file-signature brand-icon"></i>
             <div>
-                <span class="brand-title">Dokumen Akreditasi Builder Pro v2.7 by Anwar Hidayat</span>
-                <span class="brand-sub">Generator SK Kepala Puskesmas (Lex Specialis), Pedoman &amp; Panduan Akreditasi FKTP + AI Assistant</span>
+                <span class="brand-title">Dokumen Akreditasi Builder Pro v2.8 by Anwar Hidayat</span>
+                <span class="brand-sub">Generator SK Kepala Puskesmas (Lex Specialis), Pedoman &amp; Panduan Akreditasi FKTP + Dual AI (Gemini &amp; Groq)</span>
             </div>
         </div>
 
@@ -98,8 +100,16 @@
         </div>
     </header>
 
-    <main class="main-container">
+    <main class="main-container" id="mainContainer">
+        <!-- SIDEBAR EDITOR (DAPAT DILEBARKAN, DISEMPITKAN, & DI-COLLAPSE) -->
         <aside class="sidebar no-print" id="sidebarFormArea">
+            <div class="sidebar-top-bar">
+                <span><i class="fa-solid fa-sliders"></i> Panel Editor Dokumen</span>
+                <button type="button" class="btn btn-xs btn-ghost" onclick="toggleSidebarCollapse()" title="Ciutkan Sidebar agar Preview Lebih Luas">
+                    <i class="fa-solid fa-angles-left"></i> Ciutkan
+                </button>
+            </div>
+
             <!-- KARTU SIMPAN / MUAT CSV CEPAT -->
             <div class="card">
                 <div class="card-header"><i class="fa-solid fa-database"></i> Manajemen Berkas Draf (CSV)</div>
@@ -116,7 +126,7 @@
                 </div>
             </div>
 
-            <!-- KARTU IDENTITAS INSTANSI (STATIS BERSAMA 3 MODE) -->
+            <!-- KARTU IDENTITAS INSTANSI (STATIS BERSAMA 3 MODE — KOP 3 BARIS RESMI) -->
             <div class="card">
                 <div class="card-header"><i class="fa-solid fa-building-columns"></i> Identitas Instansi &amp; Pimpinan</div>
                 <div class="card-body">
@@ -129,7 +139,8 @@
                     <div class="form-group"><label>Dinas Kesehatan</label><input type="text" id="cfgDinas" value="DINAS KESEHATAN" data-focus-target="identity-header" oninput="updatePreview()"></div>
                     <div class="form-group"><label>Nama Puskesmas / Instansi</label><input type="text" id="cfgPuskesmas" value="UPTD PUSKESMAS JAMBESARI" data-focus-target="identity-header" oninput="updatePreview()"></div>
                     <div class="form-group"><label>Alamat Kop Surat (Baris 1)</label><input type="text" id="cfgAlamat1" value="Jl. KH. Abdurrahman Wahid, Jambesari Darussholah, Bondowoso, Jawa Timur 68263" data-focus-target="identity-header" oninput="updatePreview()"></div>
-                    <div class="form-group"><label>Kontak Kop Surat (Baris 2 — Opsional)</label><input type="text" id="cfgAlamat2" value="Telepon (0332) 3525211, Laman pkm-jambesari.bondowosokab.go.id, Pos-el puskesmasjambesari@gmail.com" data-focus-target="identity-header" oninput="updatePreview()"></div>
+                    <div class="form-group"><label>Telepon &amp; Laman Kop Surat (Baris 2)</label><input type="text" id="cfgAlamat2" value="Telepon (0332) 3525211, Laman pkm-jambesari.bondowosokab.go.id," data-focus-target="identity-header" oninput="updatePreview()"></div>
+                    <div class="form-group"><label>Pos-el Kop Surat (Baris 3)</label><input type="text" id="cfgAlamat3" value="Pos-el puskesmasjambesari@gmail.com" data-focus-target="identity-header" oninput="updatePreview()"></div>
                     <div class="form-group"><label>Tempat / Kota Penetapan</label><input type="text" id="cfgKota" value="Bondowoso" data-focus-target="identity-sig" oninput="updatePreview()"></div>
 
                     <hr class="divider">
@@ -224,6 +235,10 @@
                             <span>Sertakan "DENGAN RAHMAT TUHAN YANG MAHA ESA"</span>
                         </label>
                         <label class="check-option">
+                            <input type="checkbox" id="skShowMemperhatikan" data-focus-target="sk-memperhatikan-0" onchange="skState.showMemperhatikan=this.checked; toggleSKMemperhatikanSection(); updatePreview()">
+                            <span>Tampilkan Bagian "Memperhatikan" (Default Nonaktif)</span>
+                        </label>
+                        <label class="check-option">
                             <input type="checkbox" id="skNomorColon" data-focus-target="sk-title" onchange="skState.nomorColon=this.checked; updatePreview()">
                             <span>Gunakan tanda titik dua pada baris NOMOR (Opsional)</span>
                         </label>
@@ -245,12 +260,14 @@
                     <small class="help-text" style="margin-bottom:8px;">Susun berurutan dari hierarki tertinggi (UU, PP, Perpres, Permenkes, Perda, Perbup).</small>
                     <div id="skMengingatContainer"></div>
 
-                    <hr class="divider">
-                    <div class="section-head-inline">
-                        <label class="section-label">3. Memperhatikan (Opsional)</label>
-                        <button type="button" class="btn btn-sm btn-ghost" style="width:auto;" onclick="addSKListItem('memperhatikan')"><i class="fa-solid fa-plus"></i> Tambah</button>
+                    <div id="skMemperhatikanWrap" style="display:none;">
+                        <hr class="divider">
+                        <div class="section-head-inline">
+                            <label class="section-label">3. Memperhatikan</label>
+                            <button type="button" class="btn btn-sm btn-ghost" style="width:auto;" onclick="addSKListItem('memperhatikan')"><i class="fa-solid fa-plus"></i> Tambah</button>
+                        </div>
+                        <div id="skMemperhatikanContainer"></div>
                     </div>
-                    <div id="skMemperhatikanContainer"></div>
 
                     <hr class="divider">
                     <div class="section-head-inline">
@@ -271,7 +288,7 @@
                         <label class="section-label">6. Lampiran Keputusan (Multi-Lampiran)</label>
                         <button type="button" class="btn btn-sm btn-primary" style="width:auto;" onclick="addSKLampiran()"><i class="fa-solid fa-plus-circle"></i> Tambah Lampiran</button>
                     </div>
-                    <small class="help-text" style="margin-bottom:8px;">Naskah utama SK selalu Portrait. Setiap Lampiran dapat diatur orientasinya secara terpisah (<strong>Portrait / Landscape</strong>), tersimpan otomatis di CSV, dan otomatis pindah section antar Lampiran.</small>
+                    <small class="help-text" style="margin-bottom:8px;">Naskah utama SK selalu Portrait (Catchword hanya berlaku di batang tubuh). Tiap Lampiran dapat diatur orientasinya (<strong>Portrait / Landscape</strong>) dan menyertakan blok penetapan &amp; tanda tangan resmi.</small>
                     <div id="skLampiransContainer"></div>
 
                     <button type="button" class="btn btn-success" onclick="printDocument()"><i class="fa-solid fa-print"></i> Cetak / Ekspor PDF</button>
@@ -284,7 +301,7 @@
             <div class="card" id="panelBook" style="display:none;">
                 <div class="card-header" id="panelBookHeader"><i class="fa-solid fa-book"></i> Konten Pedoman Akreditasi</div>
                 <div class="card-body">
-                    <!-- PRESET STRUKTUR AKREDITASI -->
+                    <!-- PRESET STRUKTUR AKREDITASI (BERBASIS CSV UTAMA PUSKESMAS JAMBESARI) -->
                     <div class="preset-bar" id="bookPresetBar"></div>
 
                     <div class="form-group">
@@ -397,7 +414,7 @@
                             <i class="fa-solid fa-plus-circle"></i> Tambah BAB
                         </button>
                     </div>
-                    <small class="help-text" style="margin-bottom:10px;">Orientasi halaman (<strong>Portrait / Landscape</strong>) dapat diatur langsung per BAB dan per Sub-BAB. Tiap Sub-BAB mendukung tombol <strong>+ Tambah Tabel</strong> interaktif serta daftar bernomor (<code>1. </code>, <code>a. </code>, <code>- </code>).</small>
+                    <small class="help-text" style="margin-bottom:10px;">Setiap BAB memiliki tombol <strong>AI BAB</strong> (input narasi + file acuan + membaca BAB sebelumnya otomatis) serta pengaturan orientasi <strong>Portrait / Landscape</strong>.</small>
                     <div id="bookChaptersContainer"></div>
 
                     <hr class="divider">
@@ -415,31 +432,44 @@
             </div>
         </aside>
 
-        <!-- AREA PREVIEW MULTI-HALAMAN DINAMIS (FIX SCROLL LANDSCAPE + ZOOM + AUTO-SOROT) -->
+        <!-- HANDLE GESER LEBAR SIDEBAR -->
+        <div class="sidebar-resizer no-print" id="sidebarResizer" title="Tarik ke kiri atau kanan untuk mengubah lebar sidebar">
+            <span class="resizer-grip"></span>
+        </div>
+
+        <!-- TOMBOL MELAYANG BUKA SIDEBAR SAAT COLLAPSED -->
+        <button type="button" class="btn-sidebar-expand-float no-print" id="btnExpandSidebarFloat" onclick="toggleSidebarCollapse()" style="display:none;" title="Tampilkan Sidebar Editor">
+            <i class="fa-solid fa-angles-right"></i> Editor
+        </button>
+
+        <!-- AREA PREVIEW MULTI-HALAMAN DINAMIS -->
         <section class="preview-area" id="previewAreaContainer"></section>
     </main>
 
     <!-- ==================================================================== -->
-    <!-- MODAL POP-UP AI ASSISTANT (BUAT DOKUMEN BARU & REVISI DOKUMEN AKTIF) -->
+    <!-- MODAL 1: AI ASSISTANT GLOBAL (BUAT DOKUMEN BARU & REVISI AKTIF)      -->
     <!-- ==================================================================== -->
     <div id="aiModalOverlay" class="ai-modal-overlay no-print" style="display:none;" onclick="onAIModalOverlayClick(event)">
         <div class="ai-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
-            <!-- HEADER MODAL (BERSIH TANPA PENGATURAN WORKER/TOKEN DI LAYAR) -->
             <div class="ai-modal-header">
                 <div class="ai-modal-title-wrap">
                     <span class="ai-modal-logo"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
                     <div>
                         <h3 id="aiModalTitle">AI Assistant Dokumen Akreditasi</h3>
-                        <span class="ai-modal-sub">Buat Dokumen Baru atau Revisi Naskah Sesuai Format Baku Puskesmas</span>
+                        <span class="ai-modal-sub">Dual Engine Gemini &amp; Groq — Buat Baru atau Revisi Naskah Baku Puskesmas</span>
                     </div>
                 </div>
                 <div class="ai-modal-header-actions">
+                    <select id="aiProviderSelect" class="ai-provider-select" onchange="syncAIProviderSelection(this.value)" title="Pilih Mesin AI">
+                        <option value="auto">Auto (Gemini &rarr; Groq)</option>
+                        <option value="gemini">Gemini API</option>
+                        <option value="groq">Groq API</option>
+                    </select>
                     <span class="ai-quota-pill" id="aiQuotaBadge" title="Sisa kuota harian perangkat">Kuota: -</span>
                     <button type="button" class="ai-modal-close" onclick="closeAIModal()" aria-label="Tutup">&times;</button>
                 </div>
             </div>
 
-            <!-- TAB MODE INTERAKSI MODAL -->
             <div class="ai-modal-tabs" role="tablist">
                 <button type="button" class="ai-tab-btn active" data-tab="create" onclick="setAIModalTab('create')">
                     <i class="fa-solid fa-file-circle-plus"></i> Buat Dokumen Baru
@@ -449,21 +479,19 @@
                 </button>
             </div>
 
-            <!-- ISI MODAL -->
             <div class="ai-modal-body">
-                <!-- AREA UPLOAD FILE REFERENSI BERSAMA (DRAG & DROP / KLIK, MAKS. 4 MB) -->
                 <div class="ai-upload-section">
                     <label class="ai-section-lbl"><i class="fa-solid fa-paperclip"></i> Unggah Berkas Referensi (Opsional — PDF, TXT, CSV, MD, Gambar, maks. 4 MB)</label>
-                    <div id="aiDropzone" class="ai-dropzone" onclick="document.getElementById('inpAIRefFile').click()" ondragover="handleAIDragOver(event)" ondragleave="handleAIDragLeave(event)" ondrop="handleAIDrop(event)">
-                        <input type="file" id="inpAIRefFile" accept=".pdf,.txt,.csv,.md,image/png,image/jpeg,image/webp" style="display:none;" onchange="handleAIRefFileUpload(event)">
+                    <div id="aiDropzone" class="ai-dropzone" onclick="document.getElementById('inpAIRefFile').click()" ondragover="handleAIDragOver(event, 'aiDropzone')" ondragleave="handleAIDragLeave(event, 'aiDropzone')" ondrop="handleAIDrop(event, 'global')">
+                        <input type="file" id="inpAIRefFile" accept=".pdf,.txt,.csv,.md,image/png,image/jpeg,image/webp" style="display:none;" onchange="handleAIRefFileUpload(event, 'global')">
                         <div class="ai-dropzone-content" id="aiDropzonePlaceholder">
                             <i class="fa-solid fa-cloud-arrow-up"></i>
-                            <span>Klik untuk memilih berkas atau seret berkas ke sini (contoh: regulasi PDF, SK lama, draf CSV, atau foto notulen)</span>
+                            <span>Klik untuk memilih berkas atau seret berkas ke sini (regulasi PDF, SK lama, draf CSV, atau foto notulen)</span>
                         </div>
                         <div class="ai-file-chip" id="aiRefFileChip" style="display:none;" onclick="event.stopPropagation()">
                             <i class="fa-solid fa-file-lines"></i>
                             <span id="aiRefFileInfo"></span>
-                            <button type="button" class="btn btn-xs btn-danger" id="btnClearAIRef" onclick="clearAIRefFile()" title="Hapus berkas referensi">
+                            <button type="button" class="btn btn-xs btn-danger" onclick="clearAIRefFile('global')" title="Hapus berkas referensi">
                                 <i class="fa-solid fa-xmark"></i> Hapus
                             </button>
                         </div>
@@ -500,7 +528,7 @@
 
                     <div class="form-group" style="margin-bottom:10px;">
                         <label>Instruksi Revisi terhadap Dokumen Aktif</label>
-                        <textarea id="aiRevisePrompt" rows="4" placeholder="Tulis perubahan yang diinginkan, contoh: 'Perbarui dasar hukum sesuai regulasi terbaru', 'Tambahkan tabel jadwal shift pada BAB II', 'Lengkapi uraian tugas pada Lampiran I', atau unggah berkas referensi lalu minta penyesuaian..."></textarea>
+                        <textarea id="aiRevisePrompt" rows="4" placeholder="Tulis perubahan yang diinginkan, contoh: 'Perbarui dasar hukum sesuai regulasi terbaru', 'Tambahkan tabel jadwal shift pada BAB II', 'Lengkapi uraian tugas pada Lampiran I'..."></textarea>
                     </div>
 
                     <button type="button" class="btn btn-ai" id="btnAIRevise" onclick="aiReviseCurrentDocument()">
@@ -508,12 +536,85 @@
                     </button>
                 </div>
 
-                <!-- KOTAK STATUS AI -->
                 <div id="aiStatusBox" class="ai-status-box" style="display:none;"></div>
             </div>
         </div>
     </div>
 
-    <script src="script.js?v=2.7"></script>
+    <!-- ==================================================================== -->
+    <!-- MODAL 2: AI PENYUSUN PER-BAB (KHUSUS PEDOMAN & PANDUAN)              -->
+    <!-- ==================================================================== -->
+    <div id="aiBabModalOverlay" class="ai-modal-overlay no-print" style="display:none;" onclick="onAIBabModalOverlayClick(event)">
+        <div class="ai-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="aiBabModalTitle">
+            <div class="ai-modal-header">
+                <div class="ai-modal-title-wrap">
+                    <span class="ai-modal-logo"><i class="fa-solid fa-book-medical"></i></span>
+                    <div>
+                        <h3 id="aiBabModalTitle">AI Penyusun BAB</h3>
+                        <span class="ai-modal-sub" id="aiBabModalSub">Menyusun narasi, Sub-BAB &amp; tabel operasional mengacu pada BAB sebelumnya</span>
+                    </div>
+                </div>
+                <div class="ai-modal-header-actions">
+                    <select id="aiBabProviderSelect" class="ai-provider-select" onchange="syncAIProviderSelection(this.value)" title="Pilih Mesin AI">
+                        <option value="auto">Auto (Gemini &rarr; Groq)</option>
+                        <option value="gemini">Gemini API</option>
+                        <option value="groq">Groq API</option>
+                    </select>
+                    <span class="ai-quota-pill" id="aiBabQuotaBadge" title="Sisa kuota harian perangkat">Kuota: -</span>
+                    <button type="button" class="ai-modal-close" onclick="closeAIBabModal()" aria-label="Tutup">&times;</button>
+                </div>
+            </div>
+
+            <div class="ai-modal-body">
+                <div class="ai-active-doc-summary" id="aiBabContextInfo"></div>
+
+                <div class="ai-upload-section">
+                    <label class="ai-section-lbl"><i class="fa-solid fa-paperclip"></i> Unggah File Acuan Khusus BAB Ini (Opsional — PDF, TXT, CSV, MD, Gambar, maks. 4 MB)</label>
+                    <div id="aiBabDropzone" class="ai-dropzone" onclick="document.getElementById('inpAIBabRefFile').click()" ondragover="handleAIDragOver(event, 'aiBabDropzone')" ondragleave="handleAIDragLeave(event, 'aiBabDropzone')" ondrop="handleAIDrop(event, 'bab')">
+                        <input type="file" id="inpAIBabRefFile" accept=".pdf,.txt,.csv,.md,image/png,image/jpeg,image/webp" style="display:none;" onchange="handleAIRefFileUpload(event, 'bab')">
+                        <div class="ai-dropzone-content" id="aiBabDropzonePlaceholder">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <span>Klik atau seret file acuan khusus BAB ini (misalnya data SDM, daftar alat ASPAK, alur pelayanan, atau draf jadwal)</span>
+                        </div>
+                        <div class="ai-file-chip" id="aiBabRefFileChip" style="display:none;" onclick="event.stopPropagation()">
+                            <i class="fa-solid fa-file-lines"></i>
+                            <span id="aiBabRefFileInfo"></span>
+                            <button type="button" class="btn btn-xs btn-danger" onclick="clearAIRefFile('bab')" title="Hapus file acuan BAB">
+                                <i class="fa-solid fa-xmark"></i> Hapus
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Narasi / Arahan Penyusunan BAB Ini</label>
+                    <textarea id="aiBabNarrativeInput" rows="4" placeholder="Tuliskan poin-poin kondisi riil Puskesmas, kebijakan lokal, jumlah tenaga/ruang, alur kerja, atau tabel khusus yang ingin dibuat pada BAB ini..."></textarea>
+                </div>
+
+                <div class="checkbox-stack" style="margin-bottom:10px;">
+                    <label class="check-option">
+                        <input type="checkbox" id="aiBabAllowTables" checked>
+                        <span>Buat tabel operasional terstruktur otomatis di Sub-BAB jika diperlukan</span>
+                    </label>
+                    <label class="check-option">
+                        <input type="checkbox" id="aiBabKeepSubTitles" checked>
+                        <span>Pertahankan struktur Sub-BAB yang sudah ada (lengkapi &amp; perbaiki isinya)</span>
+                    </label>
+                </div>
+
+                <button type="button" class="btn btn-ai" id="btnAIGenerateBab" onclick="aiGenerateSingleChapter()">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Susun Isi BAB Ini dengan AI
+                </button>
+
+                <div id="aiBabStatusBox" class="ai-status-box" style="display:none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4 FILE JAVASCRIPT MODULAR v2.8 -->
+    <script src="presets.js?v=2.8"></script>
+    <script src="ui-builder.js?v=2.8"></script>
+    <script src="preview-engine.js?v=2.8"></script>
+    <script src="ai-assistant.js?v=2.8"></script>
 </body>
 </html>
