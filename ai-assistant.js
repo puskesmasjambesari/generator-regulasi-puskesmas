@@ -400,7 +400,9 @@ async function callAIWorker(systemInstruction, prompt, refFileObj, expectJson) {
 
 function formatProviderLabel(res) {
     if (!res) return 'AI';
-    var prov = res.provider === 'groq' ? 'Groq' : 'Gemini';
+    var prov = res.provider === 'groq'
+        ? 'Groq'
+        : (res.provider === 'cloudflare' ? 'Cloudflare AI' : 'Gemini');
     var fb = res.fallbackUsed ? ' (Fallback Otomatis)' : '';
     return prov + (res.model ? (' / ' + res.model) : '') + fb;
 }
